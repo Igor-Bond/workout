@@ -28,13 +28,13 @@ describe('Строка состояния в полном экране', () => {
         equal(netKind(true, undefined), '', 'неизвестное не выдаётся за Wi-Fi');
     });
 
-    it('в разметке часы и батарея с числом', () => {
+    it('в разметке часы и батарея', () => {
         const html = lineHtml(new Date(2026, 0, 5, 21, 47), { level: 0.35, charging: false }, 'wifi');
 
         equal(html.includes('<span class="sl-time">21:47</span>'), true);
         equal(html.includes('sl-off'), false, 'пока связь есть, о сети строка молчит');
         equal(html.includes('class="sl-bat-i"'), true, 'контур батареи');
-        equal(html.includes('<b>35</b>'), true, 'число рядом с батареей');
+        equal(html.includes('>35<'), false, 'числа рядом с батареей нет — уровень виден по заливке');
         equal(lineHtml(new Date(), null, 'off').includes('sl-off'), true, 'без связи — знак');
         equal(lineHtml(new Date(), { level: 0.1, charging: false }, '').includes('is-low'), true, 'низкий заряд помечен');
         equal(lineHtml(new Date(), null, '').includes('sl-bat'), false, 'без сведений о заряде батареи нет');
