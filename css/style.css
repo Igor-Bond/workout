@@ -3658,13 +3658,17 @@ button.ex-name:active { color: var(--accent); }
 }
 
 /*
- * Своя строка состояния в полном экране (§31): часы и заряд.
+ * Своя строка состояния в полном экране (§31): как системная — часы слева,
+ * сеть и батарея справа.
  *
- * Занимает полосу выреза камеры, а где выреза нет — 26 пикселей. Отступ
+ * Занимает полосу выреза камеры, а где выреза нет — 28 пикселей. Отступ
  * содержимого растёт на ту же величину через --safe-top. Фон непрозрачный:
  * прокручиваемое содержимое уходит под строку, а не просвечивает сквозь неё.
+ *
+ * Часы отодвинуты от левого края на шестую часть ширины: там у многих
+ * телефонов глазок камеры, и системная строка обходит его так же.
  */
-html.fs-line { --safe-top: max(env(safe-area-inset-top, 0px), 26px); }
+html.fs-line { --safe-top: max(env(safe-area-inset-top, 0px), 28px); }
 
 .statusline {
     position: fixed;
@@ -3675,15 +3679,35 @@ html.fs-line { --safe-top: max(env(safe-area-inset-top, 0px), 26px); }
     height: var(--safe-top);
     display: flex;
     align-items: center;
-    justify-content: flex-end;
-    padding: 0 22px;
+    justify-content: space-between;
+    padding: 0 clamp(16px, 6.5vw, 28px) 0 clamp(22px, 16.5vw, 68px);
     background: var(--bg);
-    color: var(--text-dim);
-    font: 600 0.8125rem/1 var(--font-text);
+    color: var(--text);
+    font: 600 0.9375rem/1 var(--font-text);
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0.02em;
-    white-space: pre;
     pointer-events: none;
 }
 
 .statusline[hidden] { display: none; }
+
+.sl-right { display: flex; align-items: center; gap: 7px; }
+.sl-net { display: flex; }
+.sl-net svg { width: 17px; height: 17px; fill: none; }
+
+/* Батарея: светлая заливка по уровню, число поверх — тёмным, как в системе */
+.sl-bat {
+    position: relative;
+    min-width: 31px;
+    height: 16px;
+    padding: 0 5px;
+    border-radius: 5px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--text) 42%, var(--bg));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.sl-bat i { position: absolute; inset: 0 auto 0 0; background: var(--text); }
+.sl-bat b { position: relative; color: var(--bg); font: 700 0.6875rem/1 var(--font-text); letter-spacing: 0; }
+.sl-bat.is-charging i { background: #6fd08c; }
+.sl-bat.is-low i { background: #f2675c; }
