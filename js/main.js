@@ -16,7 +16,7 @@ import { updater } from './core/updater.js';
 import { wakeLock } from './core/wakelock.js';
 import { restTimer } from './core/timer.js';
 import { fullscreen } from './core/fullscreen.js';
-import { config } from './config.js';
+import { statusline } from './core/statusline.js';
 import { journal } from './core/journal.js';
 import { ui } from './core/ui.js';
 import { dialog } from './core/dialog.js';
@@ -205,25 +205,12 @@ async function boot() {
     // возвращает его, когда вкладку показывают снова
     wakeLock.init();
 
-    /*
-     * Переход на обычное окно (3.113.2).
-     *
-     * У тех, кто включал полный экран, пока он был умолчанием, настройка
-     * сохранена как «включено» — и приложение уходило в полный экран с
-     * первого касания, хотя по умолчанию он теперь выключен. Сохранённое
-     * значение снимается один раз; включённое после этого в профиле
-     * остаётся включённым.
-     */
-    try {
-        if (!localStorage.getItem('wt_window_mode_3114')) {
-            localStorage.setItem('wt_window_mode_3114', '1');
-            if (config.get('fullscreen')) config.set('fullscreen', false);
-        }
-    } catch (e) { /* хранилище недоступно — остаётся как есть */ }
-
     // Полный экран нельзя включить при запуске: браузер требует действия
     // пользователя. Первое касание — самый ранний момент, когда можно (§31)
     fullscreen.watch();
+
+    // В полном экране системной строки нет — часы и заряд показывает своя (§31)
+    statusline.init();
 
     /*
      * Смена режима перерисовывает экран.
