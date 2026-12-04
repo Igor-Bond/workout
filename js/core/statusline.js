@@ -68,7 +68,8 @@ export function lineHtml(date, power, net) {
         const percent = Math.round(power.level * 100);
         const cls = `sl-bat${power.charging ? ' is-charging' : percent <= 15 ? ' is-low' : ''}`;
 
-        right += `<span class="${cls}">${batteryIcon(power.level)}<b>${percent}</b></span>`;
+        // Числа рядом нет: уровень виден по заливке, а точный процент в строке был лишним шумом
+        right += `<span class="${cls}">${batteryIcon(power.level)}</span>`;
     }
 
     return `<span class="sl-time">${two(date.getHours())}:${two(date.getMinutes())}</span><span class="sl-right">${right}</span>`;

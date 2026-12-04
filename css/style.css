@@ -3698,8 +3698,7 @@ html.fs-line { --safe-top: max(env(safe-area-inset-top, 0px), 26px); }
 .sl-off { width: 15px; height: 15px; opacity: 0.8; }
 
 .sl-bat { display: flex; align-items: center; gap: 6px; }
-.sl-bat b { font-weight: 500; }
-.sl-bat-i { width: 23px; height: 11px; opacity: 0.85; }
+.sl-bat-i { width: 25px; height: 12px; opacity: 0.85; }
 
 /* Единственный цвет в строке — акцент приложения, и только когда есть повод */
 .sl-bat.is-charging, .sl-bat.is-low { color: var(--accent, #ff7a2f); }
