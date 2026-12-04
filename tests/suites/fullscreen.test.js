@@ -309,13 +309,14 @@ describe('Полный экран на компьютере', () => {
         return () => { window.matchMedia = real; };
     }
 
-    it('с мышью по умолчанию выключен, с пальцем включён', () => {
+    // С версии 3.113.0 режим по умолчанию выключен везде: приложение открывается окном со строкой состояния
+    it('по умолчанию выключен и с мышью, и с пальцем', () => {
         const было = localStorage.getItem('wt_fullscreen');
         localStorage.removeItem('wt_fullscreen');
 
         let restore = pointer('coarse');
         try {
-            equal(config.get('fullscreen'), true, 'на телефоне режим нужен');
+            equal(config.get('fullscreen'), false, 'на телефоне режим включают в профиле');
         } finally { restore(); }
 
         restore = pointer('fine');
