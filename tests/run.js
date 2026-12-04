@@ -27,6 +27,7 @@ await import('./suites/sw.test.js');
 await import('./suites/timer.test.js');
 await import('./suites/interval.test.js');
 await import('./suites/fullscreen.test.js');
+await import('./suites/statusline.test.js');
 await import('./suites/engine.test.js');
 await import('./suites/records.test.js');
 await import('./suites/rhythm.test.js');

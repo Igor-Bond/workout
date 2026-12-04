@@ -3656,3 +3656,34 @@ button.ex-name:active { color: var(--accent); }
     overflow-wrap: anywhere;
     text-align: left;
 }
+
+/*
+ * Своя строка состояния в полном экране (§31): часы и заряд.
+ *
+ * Занимает полосу выреза камеры, а где выреза нет — 26 пикселей. Отступ
+ * содержимого растёт на ту же величину через --safe-top. Фон непрозрачный:
+ * прокручиваемое содержимое уходит под строку, а не просвечивает сквозь неё.
+ */
+html.fs-line { --safe-top: max(env(safe-area-inset-top, 0px), 26px); }
+
+.statusline {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 90;
+    height: var(--safe-top);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 22px;
+    background: var(--bg);
+    color: var(--text-dim);
+    font: 600 0.8125rem/1 var(--font-text);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    white-space: pre;
+    pointer-events: none;
+}
+
+.statusline[hidden] { display: none; }

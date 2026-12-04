@@ -19,7 +19,7 @@
  * иначе у пользователей останется старый кэш.
  */
 
-const APP_VERSION = 'v311';
+const APP_VERSION = 'v312';
 
 // По префиксу активация отличает свои прежние кэши от кэшей соседей по
 // адресу — см. там
@@ -67,6 +67,7 @@ const PRECACHE_URLS = [
     'js/core/i18n.js',
     'js/core/install.js',
     'js/core/fullscreen.js',
+    'js/core/statusline.js',
     'js/core/estimate.js',
     'js/core/interval.js',
     'js/core/kinds.js',
