@@ -16,6 +16,7 @@ import { updater } from './core/updater.js';
 import { wakeLock } from './core/wakelock.js';
 import { restTimer } from './core/timer.js';
 import { fullscreen } from './core/fullscreen.js';
+import { config } from './config.js';
 import { journal } from './core/journal.js';
 import { ui } from './core/ui.js';
 import { dialog } from './core/dialog.js';
@@ -205,7 +206,7 @@ async function boot() {
     wakeLock.init();
 
     /*
-     * Переход на обычное окно (3.113.1).
+     * Переход на обычное окно (3.113.2).
      *
      * У тех, кто включал полный экран, пока он был умолчанием, настройка
      * сохранена как «включено» — и приложение уходило в полный экран с
@@ -214,8 +215,8 @@ async function boot() {
      * остаётся включённым.
      */
     try {
-        if (!localStorage.getItem('wt_window_mode_3113')) {
-            localStorage.setItem('wt_window_mode_3113', '1');
+        if (!localStorage.getItem('wt_window_mode_3114')) {
+            localStorage.setItem('wt_window_mode_3114', '1');
             if (config.get('fullscreen')) config.set('fullscreen', false);
         }
     } catch (e) { /* хранилище недоступно — остаётся как есть */ }
