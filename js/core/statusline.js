@@ -8,9 +8,8 @@
  * Обычное окно строку возвращает, но поднимает меню над полосой жестов и
  * рисует под ним светлую черту — на тёмном экране она заметна.
  *
- * Поэтому строка своя и только когда системной нет. Выглядит как системная:
- * часы слева, справа сеть и батарея с числом внутри. Значков уведомлений,
- * будильника и Bluetooth в ней не будет — странице они недоступны.
+ * Поэтому строка своя и только когда системной нет: часы слева, заряд
+ * справа. Системную она не изображает — оформлена как часть приложения.
  */
 
 import { fullscreen } from './fullscreen.js';
@@ -41,21 +40,35 @@ export function netKind(online, type) {
     return '';
 }
 
-const ICONS = {
-    wifi: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 20.5 1.2 7.3C4.2 4.9 7.9 3.5 12 3.5s7.8 1.4 10.8 3.8L12 20.5z"/></svg>',
-    cell: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 21 21 3v18H3z"/></svg>',
-    off: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-opacity=".35" d="M3 21 21 3v18H3z"/><path stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="m4 5 16 16"/></svg>'
-};
+/** Нет связи — единственное, что стоит сказать о сети: пока она есть, значок был бы шумом. */
+const OFFLINE = '<svg class="sl-off" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M4 9.5a12 12 0 0 1 16 0M7.5 13a7 7 0 0 1 9 0M4 4l16 16"/><circle cx="12" cy="17" r="1.3" fill="currentColor"/></svg>';
 
-/** Разметка строки: часы, сеть, батарея. */
+/** Контур батареи с заливкой по уровню: тонкая линия, тем же цветом, что текст. */
+function batteryIcon(level) {
+    const width = Math.max(1.5, 17.6 * Math.min(1, Math.max(0, level)));
+
+    return '<svg class="sl-bat-i" viewBox="0 0 26 12" aria-hidden="true">'
+        + '<rect x=".7" y=".7" width="21.6" height="10.6" rx="3.2" fill="none" stroke="currentColor" stroke-width="1.1"/>'
+        + `<rect x="2.7" y="2.7" width="${width.toFixed(1)}" height="6.6" rx="1.6" fill="currentColor"/>`
+        + '<rect x="23.6" y="3.8" width="1.7" height="4.4" rx=".85" fill="currentColor"/></svg>';
+}
+
+/**
+ * Разметка строки: часы слева, заряд справа.
+ *
+ * Системную строку она не изображает: чужие значки на экране приложения
+ * выглядят подделкой. Это строка самого приложения — тем же приглушённым
+ * цветом и шрифтом, что подписи разделов, — и цвет в ней появляется только
+ * по делу: заряд на исходе или телефон на зарядке.
+ */
 export function lineHtml(date, power, net) {
-    let right = net && ICONS[net] ? `<span class="sl-net">${ICONS[net]}</span>` : '';
+    let right = net === 'off' ? OFFLINE : '';
 
     if (power && typeof power.level === 'number') {
         const percent = Math.round(power.level * 100);
         const cls = `sl-bat${power.charging ? ' is-charging' : percent <= 15 ? ' is-low' : ''}`;
 
-        right += `<span class="${cls}"><i style="width:${percent}%"></i><b>${power.charging ? '⚡' : ''}${percent}</b></span>`;
+        right += `<span class="${cls}">${batteryIcon(power.level)}<b>${percent}</b></span>`;
     }
 
     return `<span class="sl-time">${two(date.getHours())}:${two(date.getMinutes())}</span><span class="sl-right">${right}</span>`;
