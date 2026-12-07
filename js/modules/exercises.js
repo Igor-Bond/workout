@@ -463,7 +463,7 @@ async function editExercise(exercise) {
      * Показывается только там, где своего веса нет: у отжиманий довес это
      * блин на спине, и «по умолчанию» ему взяться неоткуда.
      */
-    const внешняя = estimate.shareOf({ ...exercise, kind: exercise.kind || 'weight' }) === 0
+    const внешняя = estimate.external(exercise)
         && (exercise.kind || 'weight') === 'reps';
 
     const values = await dialog.form({

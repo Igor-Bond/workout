@@ -163,7 +163,8 @@ async function запомнитьДовес(вес) {
     const exercise = знакомые[currentId];
     if (!exercise || !currentId) return;
 
-    if (estimate.shareOf({ ...exercise, kind: exercise.kind || 'weight' }) !== 0) return;
+    // Внешняя нагрузка — по нулевой доле или по названию резинки (Р-234)
+    if (!estimate.external(exercise)) return;
 
     const число = Number(вес) || 0;
     if (число === (Number(exercise.defaultWeight) || 0)) return;
@@ -1226,9 +1227,7 @@ function currentCard({ workout, sets, exercises, rows }) {
     // Довес резинки — свойство снаряда, а не решение на сегодня (Р-86):
     // движку он приносится готовым, справочника тот не знает
     const prefill = engine.prefill(workout.plan, sets, currentId, {
-        weight: estimate.shareOf({ ...exercise, kind: exercise.kind || 'weight' }) === 0
-            ? exercise.defaultWeight
-            : null,
+        weight: estimate.external(exercise) ? exercise.defaultWeight : null,
 
         // Первый подход прошлого раза в том же дне — тот самый, что назван в
         // строке «Последний раз» (Р-220): поле его поднимает, но не опускает.

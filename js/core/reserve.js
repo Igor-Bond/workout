@@ -31,15 +31,6 @@
 
 import { estimate } from './estimate.js';
 
-/**
- * Резинка по названию (Р-206).
- *
- * Доля собственного веса узнаёт резинку там, где тело не поднимается (Р-85),
- * но приседания с резинкой тело поднимают — доля у них две трети, а
- * прибавляют их всё равно резинкой. Название это говорит прямо.
- */
-const РЕЗИНКА = /резин|эспандер|band/i;
-
 /** Меньше двух: подход шёл почти до отказа. */
 export const LOW = 1;
 
@@ -218,7 +209,9 @@ export const reserve = {
         if (kind === 'time') return exercise?.timeUnit === 'min' ? null : 'time';
         if (kind !== 'reps') return null;
 
-        if (estimate.shareOf({ ...exercise, kind }) === 0 || РЕЗИНКА.test(exercise.name || '')) return 'resistance';
+        // Резинка: по нулевой доле или по названию — приседания с резинкой тело
+        // поднимают, доля у них две трети, а прибавляют их всё равно резинкой (Р-206)
+        if (estimate.external({ ...exercise, kind })) return 'resistance';
 
         const сДовесом = sessions.some((занятие) => (занятие || []).some((s) => Number(s?.weight) > 0));
 
