@@ -1188,6 +1188,34 @@ describe('Доставка новых базовых упражнений', () =
         assert(added.includes('Альпинист'), 'интервальные должны приехать');
     });
 
+    /*
+     * Гиревые упражнения (Р-232): владелец собирается добавить гирю к резинке.
+     * Доезжают тем, у кого база уже создана, — отметка о доставке стояла на
+     * прежней длине списка.
+     */
+    it('гиревые упражнения доезжают тем, у кого база уже есть, с описанием техники', async () => {
+        await reset();
+
+        const прежних = migrations.BASE_EXERCISES.length - 6;
+        await dbService.setSetting('baseInstalled', прежних);
+
+        const added = await dbService.installBaseExercises();
+
+        equal(added, [
+            'Сгибание рук с гирей', 'Французский жим с гирей', 'Жим гири лёжа',
+            'Румынская тяга с гирей', 'Ягодичный мостик с гирей', 'Русский твист с гирей'
+        ]);
+
+        const все = await dbService.listExercises();
+
+        for (const имя of added) {
+            const e = все.find((x) => x.name === имя);
+
+            assert(e && e.kind === 'weight', `${имя}: гиря — это вес в килограммах`);
+            assert(e.howTo && e.howTo.length > 30, `${имя}: у упражнения есть описание техники`);
+        }
+    });
+
     it('своё упражнение с тем же названием не задваивается', async () => {
         await reset();
         await dbService.setSetting('baseInstalled', 31);
