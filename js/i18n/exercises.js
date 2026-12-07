@@ -103,7 +103,13 @@ const EN = {
         'Жим гири стоя': 'Kettlebell overhead press',
         'Турецкий подъём': 'Turkish get-up',
         'Отжимания Тайсона': 'Tyson push-ups',
-        'Баскетбол': 'Basketball'
+        'Баскетбол': 'Basketball',
+        'Сгибание рук с гирей': 'Kettlebell curl',
+        'Французский жим с гирей': 'Kettlebell overhead triceps extension',
+        'Жим гири лёжа': 'Kettlebell floor press',
+        'Румынская тяга с гирей': 'Kettlebell Romanian deadlift',
+        'Ягодичный мостик с гирей': 'Kettlebell glute bridge',
+        'Русский твист с гирей': 'Kettlebell Russian twist'
     },
 
     howTo: {
@@ -179,7 +185,13 @@ const EN = {
         'Жим гири стоя': 'Bell racked at the shoulder, elbow tucked. Press to a straight arm without arching the lower back.',
         'Отжимания Тайсона': 'From a pike position dive forward and down, chest almost brushing the floor, then push up into an arch on straight arms. Come back the same way, no jerking; do not let the lower back sag.',
         'Баскетбол': 'A game, not a set: it is logged as time on court. A warm-up and ankle mobility before playing cost less than the week off that follows skipping them.',
-        'Турецкий подъём': 'Slow and step by step: roll to the elbow, to the hand, bridge, sweep the knee under, stand. Eyes on the bell the whole time.'
+        'Турецкий подъём': 'Slow and step by step: roll to the elbow, to the hand, bridge, sweep the knee under, stand. Eyes on the bell the whole time.',
+        'Сгибание рук с гирей': 'Hold the bell by the horns with both hands, elbows pinned to the sides. Curl to the chest and lower slowly, no swinging with the torso.',
+        'Французский жим с гирей': 'Hold the bell by the horns with both hands behind the head, elbows pointing up and not flaring. Extend overhead and lower under control, ribs down.',
+        'Жим гири лёжа': 'Lie on the floor, knees bent. Bell at the shoulder, elbow angled to the body. Press to a straight arm and lower until the elbow touches the floor.',
+        'Румынская тяга с гирей': 'Knees slightly bent and staying put, hips drive back, back flat. The bell slides along the legs to mid-shin; stand up by driving the hips forward, not by pulling with the back.',
+        'Ягодичный мостик с гирей': 'On your back, feet near the hips, bell resting on the hips and held with both hands. Lift to a straight line from shoulders to knees, squeeze the glutes at the top, keep the lower back from arching.',
+        'Русский твист с гирей': 'Seated, torso leaned back, spine long, feet on the floor, which is kinder to the knees and lower back. Carry the bell from side to side by rotating the torso, not just the arms.'
     }
 };
 
@@ -269,7 +281,13 @@ const DE = {
         'Жим гири стоя': 'Schulterdrücken mit Kettlebell',
         'Турецкий подъём': 'Türkisch Aufstehen',
         'Отжимания Тайсона': 'Tyson-Liegestütze',
-        'Баскетбол': 'Basketball'
+        'Баскетбол': 'Basketball',
+        'Сгибание рук с гирей': 'Kettlebell-Curl',
+        'Французский жим с гирей': 'Trizepsdrücken über Kopf mit Kettlebell',
+        'Жим гири лёжа': 'Bodenpressen mit Kettlebell',
+        'Румынская тяга с гирей': 'Rumänisches Kreuzheben mit Kettlebell',
+        'Ягодичный мостик с гирей': 'Hüftheben mit Kettlebell',
+        'Русский твист с гирей': 'Russian Twist mit Kettlebell'
     },
 
     howTo: {
@@ -345,7 +363,13 @@ const DE = {
         'Жим гири стоя': 'Kugel in der Rack-Position an der Schulter, Ellbogen angelegt. Bis zum gestreckten Arm drücken, Lendenwirbelsäule nicht überstrecken.',
         'Отжимания Тайсона': 'Aus der Hundestellung nach vorn und unten tauchen, die Brust fast am Boden, dann in die Streckung auf gestreckte Arme hochdrücken. Zurück denselben Weg, ohne Schwung; den unteren Rücken nicht durchhängen lassen.',
         'Баскетбол': 'Ein Spiel, kein Satz: erfasst wird die Zeit auf dem Platz. Aufwärmen und Sprunggelenke mobilisieren kosten weniger als die Woche Pause danach.',
-        'Турецкий подъём': 'Langsam und Schritt für Schritt: auf den Ellbogen, auf die Hand, Brücke, Knie durchziehen, aufstehen. Der Blick bleibt an der Kugel.'
+        'Турецкий подъём': 'Langsam und Schritt für Schritt: auf den Ellbogen, auf die Hand, Brücke, Knie durchziehen, aufstehen. Der Blick bleibt an der Kugel.',
+        'Сгибание рук с гирей': 'Die Kugel an den Griffseiten mit beiden Händen halten, Ellbogen am Körper. Zur Brust beugen und langsam absenken, den Oberkörper nicht mitschwingen.',
+        'Французский жим с гирей': 'Die Kugel an den Griffseiten mit beiden Händen hinter dem Kopf halten, Ellbogen zeigen nach oben und weichen nicht aus. Über Kopf strecken und kontrolliert absenken, Rippen unten.',
+        'Жим гири лёжа': 'Auf dem Boden liegen, Knie angewinkelt. Kugel an der Schulter, Ellbogen schräg zum Körper. Bis zum gestreckten Arm drücken und absenken, bis der Ellbogen den Boden berührt.',
+        'Румынская тяга с гирей': 'Knie leicht gebeugt und fixiert, Becken nach hinten, Rücken gerade. Die Kugel gleitet an den Beinen bis zur Mitte des Schienbeins; aufstehen mit der Hüfte, nicht mit dem Rücken.',
+        'Ягодичный мостик с гирей': 'Auf dem Rücken, Füße nahe am Becken, die Kugel liegt auf der Hüfte und wird mit beiden Händen gehalten. Bis zur Linie Schultern–Knie anheben, oben die Gesäßmuskeln anspannen, die Lendenwirbelsäule nicht überstrecken.',
+        'Русский твист с гирей': 'Sitzend, Oberkörper zurückgelehnt, Rücken lang, Füße am Boden, das schont Knie und unteren Rücken. Die Kugel durch Drehen des Oberkörpers von Seite zu Seite führen, nicht nur mit den Armen.'
     }
 };
 
