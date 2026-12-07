@@ -7599,3 +7599,85 @@ describe('Сводка дела: действующая программа и д
         }
     });
 });
+
+
+/**
+ * Довес резинки помнится и при своей доле (Р-234).
+ *
+ * Человек поставил резинкам долю 35 %, чтобы считался тоннаж. Вписанный
+ * «дополнительный вес» — чёрная резинка, 13,5 кг — на следующей тренировке
+ * вставал пустым: приложение принимало упражнение за отжимания с блином.
+ */
+describe('Довес резинки при своей доле', () => {
+
+    async function наЭкран() {
+        const host = document.getElementById('screen');
+        const было = host.innerHTML;
+        host.innerHTML = await session.render();
+
+        return () => { host.innerHTML = было; };
+    }
+
+    it('вписанный вес запоминается за упражнением и встаёт в первый подход следующей тренировки', async () => {
+        const ex = await seed({ name: 'Сгибание рук с резинкой', kind: 'reps', group: 'Бицепс' });
+        await dbService.updateExercise(ex.id, { bodyShare: 0.35 });
+        await dbService.setBodyWeight({ weight: 94 });
+
+        const w = await dbService.createWorkout({ type: 'Силовая', plan: [
+            { exerciseId: ex.id, plannedSets: 3, targetReps: 28, weight: 0, skipped: false }
+        ]});
+
+        let вернуть = await наЭкран();
+
+        try {
+            await press('sess-select', { id: ex.id });
+            вернуть();
+            вернуть = await наЭкран();
+
+            document.getElementById('f-weight').value = '13.5';
+            document.getElementById('f-reps').value = '28';
+
+            await press('sess-done');
+            await пауза(400);
+
+            equal((await dbService.getExercise(ex.id)).defaultWeight, 13.5, 'довес помнится за упражнением');
+            await dbService.finishWorkout(w.id);
+
+            // Следующая тренировка: поле довеса не пустое
+            await dbService.createWorkout({ type: 'Силовая', plan: [
+                { exerciseId: ex.id, plannedSets: 3, targetReps: 28, weight: 0, skipped: false }
+            ]});
+
+            вернуть();
+            вернуть = await наЭкран();
+            await press('sess-select', { id: ex.id });
+            вернуть();
+            вернуть = await наЭкран();
+
+            equal(document.getElementById('f-weight').value, '13.5', 'первый подход новой тренировки с тем же довесом');
+        } finally {
+            вернуть();
+        }
+    });
+
+    it('долю 35 % это не трогает: «своим весом» по-прежнему считается', async () => {
+        const ex = await seed({ name: 'Махи с резинкой в стороны', kind: 'reps', group: 'Плечи' });
+        await dbService.updateExercise(ex.id, { bodyShare: 0.35, defaultWeight: 13.5 });
+        await dbService.setBodyWeight({ weight: 94 });
+
+        await dbService.createWorkout({ type: 'Силовая', plan: [
+            { exerciseId: ex.id, plannedSets: 3, targetReps: 20, weight: 0, skipped: false }
+        ]});
+
+        const вернуть = await наЭкран();
+
+        try {
+            await press('sess-select', { id: ex.id });
+            const узел = document.getElementById('screen');
+
+            assert(узел.textContent.includes('Своим весом') && узел.textContent.includes('33'), 'строка 35 % × 94 ≈ 33 на месте');
+        } finally {
+            вернуть();
+        }
+    });
+});
