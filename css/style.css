@@ -1601,12 +1601,12 @@ table.log th {
     color: var(--text-dim);
     font-size: 0.75rem;
     letter-spacing: 0.01em;
-    padding: 6px 3px;
+    padding: 6px 2px;
     border-bottom: 1px solid var(--line);
     white-space: nowrap;
 }
 
-table.log td { padding: 7px 3px; border-bottom: 1px solid var(--line); }
+table.log td { padding: 7px 2px; border-bottom: 1px solid var(--line); }
 table.log tr:last-child td { border-bottom: none; }
 
 /*
@@ -1628,10 +1628,12 @@ table.log tr:last-child td { border-bottom: none; }
  * Внутри карточки у него было 298 точек, а у подхода с повторениями, весом и
  * временем нужно 330: красная «×» удаления торчала полоской у края. Поля
  * карточки — шестнадцать точек с каждой стороны, а у таблицы справа и слева
- * свои отступы в ячейках, так что на строках и разделителях десять точек поля
- * ничего не меняют, а таблице дают на двадцать точек больше.
+ * свои отступы в ячейках, так что на строках и разделителях двенадцать точек
+ * поля ничего не меняют, а таблице дают на двадцать четыре точки больше. Отступы
+ * ячеек по две точки: на бегунке CI запасной шрифт шире, и тремя точками журнал
+ * с тремя величинами выходил на 327 при 318.
  */
-.ex-block .table-scroll { margin: 0 -10px; }
+.ex-block .table-scroll { margin: 0 -12px; }
 
 .ex-block {
     background: var(--panel);

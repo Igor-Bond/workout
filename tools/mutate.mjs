@@ -271,9 +271,9 @@ const МУТАНТЫ = {
     // Меню: вкладка снова не может стать уже своей подписи
     M103: ['css/style.css', '    min-width: 0;\n    overflow: hidden;\n}', '}'],
     // Журнал подходов снова не выходит к краям карточки
-    M104: ['css/style.css', '.ex-block .table-scroll { margin: 0 -10px; }', '.ex-block .table-scroll { margin: 0; }'],
+    M104: ['css/style.css', '.ex-block .table-scroll { margin: 0 -12px; }', '.ex-block .table-scroll { margin: 0; }'],
     // Заголовки колонок снова прописными с разрядкой
-    M105: ['css/style.css', 'letter-spacing: 0.01em;\n    padding: 6px 3px;', 'letter-spacing: 0.06em;\n    text-transform: uppercase;\n    padding: 6px 3px;'],
+    M105: ['css/style.css', 'letter-spacing: 0.01em;\n    padding: 6px 2px;', 'letter-spacing: 0.06em;\n    text-transform: uppercase;\n    padding: 6px 2px;'],
     // Календарь: первая ступень снова почти не отличается от пустого дня
     M106: ['css/style.css', '.cal-cell.is-l1 { background: var(--heat-1);', '.cal-cell.is-l1 { background: #3a2418;'],
     // Граница поля снова слабая
