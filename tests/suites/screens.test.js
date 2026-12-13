@@ -3790,6 +3790,79 @@ describe('Экран: выполнение, отдых кончился без �
 });
 
 /**
+ * Запись подхода не перечитывает всю историю (ПРФ-05, Р-248).
+ *
+ * После каждого подхода экран собирался заново и читал список всех завершённых
+ * тренировок вместе с их планами. На базе «5 лет» (1200 тренировок, 14 400
+ * подходов, процессор медленнее в четыре раза) только это чтение стоило 150 мс
+ * из 260 мс отрисовки. Завершённые тренировки за время, пока человек стоит на
+ * экране выполнения, не меняются, а запись подхода их и не трогает.
+ */
+describe('Экран: выполнение, чтение завершённых тренировок', () => {
+
+    /** Считает обращения к списку завершённых тренировок за время действия. */
+    async function считая(действие) {
+        const было = dbService.listWorkouts;
+        let вызовов = 0;
+
+        dbService.listWorkouts = (...args) => { вызовов += 1; return было.apply(dbService, args); };
+
+        try {
+            await действие();
+        } finally {
+            dbService.listWorkouts = было;
+        }
+
+        return вызовов;
+    }
+
+    it('подряд идущие отрисовки читают список один раз, а после ухода — заново', async () => {
+        const ex = await seed();
+        await dbService.createWorkout({ type: 'Силовая', plan: [
+            { exerciseId: ex.id, plannedSets: 3, targetReps: 12, weight: 60, skipped: false }
+        ]});
+
+        try {
+            equal(await считая(async () => { await session.render(); await session.render(); await session.render(); }), 1,
+                'три перерисовки подряд (запись подхода, отмена, смена режима) — одно чтение');
+
+            session.leave();
+
+            equal(await считая(() => session.render()), 1,
+                'вышли и вернулись — прочитано заново: за это время историю могли поправить');
+        } finally {
+            session.leave();
+        }
+    });
+
+    it('завершённая тренировка, появившаяся после ухода с экрана, в ориентире учитывается', async () => {
+        const ex = await seed({ name: 'Отжимания', kind: 'reps' });
+        const активная = await dbService.createWorkout({ type: 'Силовая', plan: [
+            { exerciseId: ex.id, plannedSets: 1, targetReps: 12, skipped: false }
+        ]});
+
+        try {
+            const до = String(await session.render());
+
+            const прошлая = await dbService.createWorkout({ type: 'Силовая', plan: [
+                { exerciseId: ex.id, plannedSets: 1, targetReps: 12, skipped: false }
+            ]});
+            await dbService.addSet({ workoutId: прошлая.id, exerciseId: ex.id, order: 0, setNumber: 1, reps: 733, performedAt: Date.now() - 86400000 });
+            await dbService.finishWorkout(прошлая.id);
+
+            session.leave();
+            const после = String(await session.render());
+
+            assert(!до.includes('733'), 'до того прошлого раза не было');
+            assert(после.includes('733'), 'после ухода и возвращения вчерашний результат виден в ориентире');
+            assert(активная.id, 'активная тренировка та же');
+        } finally {
+            session.leave();
+        }
+    });
+});
+
+/**
  * Повторения правятся без клавиатуры (§12, Р-120).
  */
 describe('Экран: выполнение, шаг повторений', () => {

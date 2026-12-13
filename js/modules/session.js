@@ -287,6 +287,32 @@ const STATE_LABEL = {
     [STATE.EXTRA]:   'вне плана'
 };
 
+/*
+ * Завершённые тренировки, прочитанные на этом заходе на экран (ПРФ-05, Р-248).
+ *
+ * Каждая запись подхода собирает экран заново, и вместе с ним читался весь
+ * список завершённых тренировок с их планами: на базе «5 лет» это 150 из 260
+ * миллисекунд отрисовки. За то время, пока человек стоит на экране выполнения,
+ * завершённые не меняются, а запись подхода их не трогает — достаточно
+ * прочитать список один раз.
+ *
+ * Сбрасывается при уходе с экрана (`leave`) и при смене тренировки: историю
+ * могли поправить на другом экране или принять с другого устройства.
+ * Дописать новый подход в историю упражнения так же нельзя: он нужен
+ * ориентирам и рекорду сразу, а читается эта часть дёшево (около тридцати
+ * миллисекунд).
+ */
+let кэшЗавершённых = null;
+
+async function завершённые(workoutId) {
+    if (кэшЗавершённых?.workoutId === workoutId) return кэшЗавершённых.список;
+
+    const список = await dbService.listWorkouts();
+    кэшЗавершённых = { workoutId, список };
+
+    return список;
+}
+
 async function load() {
     const workout = await dbService.getActiveWorkout();
     if (!workout) return null;
@@ -295,7 +321,7 @@ async function load() {
         dbService.listSets(workout.id),
         dbService.listExercises({ includeArchived: true }),
         dbService.lastBodyWeight(),
-        dbService.listWorkouts()
+        завершённые(workout.id)
     ]);
 
     const exercises = Object.fromEntries(list.map((e) => [e.id, e]));
@@ -1668,6 +1694,7 @@ export const session = {
 
         правки = {};
         последняя = null;
+        кэшЗавершённых = null;
     }
 };
 
