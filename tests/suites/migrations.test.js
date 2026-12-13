@@ -93,6 +93,27 @@ describe('Преобразование записи версии 1', () => {
         equal('weight' in r.sets[2], false, 'у подхода без веса поля быть не должно');
     });
 
+    /*
+     * ПРО-02, Р-250: порог «есть ли вес» сдвигался на единицу и не замечался —
+     * в примерах были только 60 и 0. Гантель в полкило и в килограмм — тоже
+     * вес, а ноль — нет.
+     */
+    it('вес 0,5 и 1 кг переносится, а ноль по-прежнему нет', () => {
+        const запись = { ...RECORD, exercises: [
+            { name: 'Гантели', weight: 1, sets: [
+                { set: 1, reps: 10, weight: 0.5 },
+                { set: 2, reps: 10, weight: 1 },
+                { set: 3, reps: 10, weight: 0 }
+            ] }
+        ] };
+
+        const r = migrations.convertV1([запись], { newId: counter() });
+
+        equal(r.sets[0].weight, 0.5, 'полкило — это вес');
+        equal(r.sets[1].weight, 1, 'и килограмм тоже');
+        equal('weight' in r.sets[2], false, 'ноль весом не считается');
+    });
+
     it('план восстанавливается по фактически выполненному', () => {
         const r = migrations.convertV1([RECORD], { newId: counter() });
 

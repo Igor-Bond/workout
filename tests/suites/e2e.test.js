@@ -27,6 +27,29 @@ import { migrations } from '../../js/services/migrations.js';
 
 // ================== ОБЛАКО В ПАМЯТИ ==================
 
+/** Больше операций в одном пакете Firestore не берёт. */
+const ЛИМИТ_ПАКЕТА = 500;
+
+/**
+ * Сравнение, как его понимает запрос Firestore.
+ *
+ * Незнакомый оператор — ошибка, а не «всегда подходит»: молча принятый
+ * оператор и был дефектом подставного облака (ПРО-03).
+ */
+function сравнить(a, op, b) {
+    switch (op) {
+        case '>': return a > b;
+        case '>=': return a >= b;
+        case '<': return a < b;
+        case '<=': return a <= b;
+        case '==': return a === b;
+        default: throw new Error(`подставное облако не знает оператора «${op}»`);
+    }
+}
+
+/** Значение условия: метка времени сводится к миллисекундам, остальное как есть. */
+const число = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : v);
+
 /**
  * Подставное хранилище вместо Firestore.
  *
@@ -36,7 +59,10 @@ import { migrations } from '../../js/services/migrations.js';
  */
 function fakeCloud() {
     const data = new Map();          // «коллекция» → Map(id → документ)
-    const state = { fail: false, reads: 0, writes: 0 };
+
+    // readsBy — сколько документов вернулось по каждой коллекции, batches —
+    // сколько операций было в каждом закрытом пакете
+    const state = { fail: false, reads: 0, readsBy: {}, writes: 0, batches: [] };
 
     // Часы сервера: только растут и с часами устройства не связаны — ровно
     // это свойство и делает границу приёма надёжной
@@ -74,14 +100,17 @@ function fakeCloud() {
             guard();
 
             // Документ без отметки сервера обычному отбору невидим — так же,
-            // как в настоящем Firestore
-            const after = conditions.find((c) => c.field === 'syncedAt')?.value;
-
+            // как в настоящем Firestore: у поля, которого нет, нет и порядка.
+            // Оператор читается всякий раз (ПРО-03, Р-250): раньше он
+            // запоминался и игнорировался, и «новее» ничем не отличалось от
+            // «старше», так что направление границы приёма не проверялось
             const docs = [...collection(ref.name).values()]
-                .filter((d) => !after || (d.syncedAt || 0) > after.toMillis())
+                .filter((d) => conditions.every((c) =>
+                    d[c.field] !== undefined && сравнить(d[c.field], c.op, число(c.value))))
                 .map((d) => ({ data: () => structuredClone(d) }));
 
             state.reads += docs.length;
+            state.readsBy[ref.name] = (state.readsBy[ref.name] || 0) + docs.length;
             return { docs };
         },
 
@@ -97,6 +126,15 @@ function fakeCloud() {
                 set: (ref, value) => pending.push([ref, value]),
                 commit: async () => {
                     guard();
+
+                    // Настоящий Firestore отказывает пакету больше пятисот
+                    // операций целиком, а не по частям (ПРО-03, Р-250)
+                    if (pending.length > ЛИМИТ_ПАКЕТА) {
+                        throw new Error(`Firestore: в пакете ${pending.length} операций, а можно не больше ${ЛИМИТ_ПАКЕТА}`);
+                    }
+
+                    state.batches.push(pending.length);
+
                     for (const [ref, value] of pending) {
                         state.writes += 1;
                         collection(ref.collection).set(ref.id, stamp(value));
@@ -837,6 +875,115 @@ describe('Сквозной путь: запись, выложенная позж
 
             assert(await dbService.findExerciseByName('Тяга штанги'),
                 'иначе упражнение не появится никогда — до полного обмена заново');
+        } finally {
+            restore();
+        }
+    });
+});
+
+/*
+ * Границы обмена (ПРО-02, ПРО-03, Р-250).
+ *
+ * Подставное облако не знало операторов запроса и лимита пакета, поэтому
+ * направление границы приёма и разбиение на пакеты по 400 по существу не
+ * проверялись: ручная мутационная проверка (из тринадцати поломок проверки
+ * не заметили шесть) оставила в живых «каждая четырёхсотая запись теряется»
+ * и «граница приёма смотрит назад». Здесь обе ловятся.
+ */
+describe('Сквозной путь: границы обмена', () => {
+
+    it('подставное облако знает операторы и лимит пакета', async () => {
+        const cloud = fakeCloud();
+        const { collection, query, where, getDocs, Timestamp, writeBatch, doc } = cloud.ctx.fs;
+
+        cloud.write('exercises', { id: 'а' });
+        cloud.write('exercises', { id: 'б' });
+
+        const ref = collection({}, 'users', 'u', 'exercises');
+        const границаА = cloud.get('exercises', 'а').syncedAt;
+        const границаБ = cloud.get('exercises', 'б').syncedAt;
+
+        const ids = async (op, ms) => (await getDocs(query(ref, where('syncedAt', op, Timestamp.fromMillis(ms)))))
+            .docs.map((d) => d.data().id);
+
+        equal(await ids('>', границаА), ['б']);
+        equal(await ids('>=', границаА), ['а', 'б']);
+        equal(await ids('<', границаБ), ['а']);
+        equal(await ids('<=', границаА), ['а']);
+        equal(await ids('==', границаБ), ['б']);
+
+        let отказ = null;
+        try { await ids('!=', границаА); } catch (e) { отказ = e; }
+        assert(отказ, 'незнакомый оператор не должен молча считаться «подходит»');
+
+        const пакет = (n) => {
+            const batch = writeBatch(cloud.ctx.db);
+            for (let i = 0; i < n; i++) batch.set(doc(ref, `е${i}`), { id: `е${i}` });
+            return batch.commit();
+        };
+
+        await пакет(500);
+        equal(cloud.state.batches, [500]);
+
+        let перебор = null;
+        try { await пакет(501); } catch (e) { перебор = e; }
+        assert(перебор, 'пакет больше пятисот операций обязан отклоняться целиком');
+        equal(cloud.state.batches, [500], 'отклонённый пакет в счёт не идёт');
+    });
+
+    it('801 запись уходит пакетами 400+400+1, и ни одна не теряется', async () => {
+        await clean();
+        const cloud = fakeCloud();
+        const restore = connect(cloud);
+
+        try {
+            for (let i = 1; i <= 801; i++) {
+                await dbService.createExercise({ name: `Упражнение ${i}`, kind: 'reps', group: 'Пресс' });
+            }
+
+            await sync.run({ silent: true });
+
+            const ушло = cloud.all('exercises');
+
+            equal(ушло.length, 801, 'каждая запись обязана уйти');
+            equal(new Set(ушло.map((e) => e.id)).size, 801, 'и каждая своя, без дублей');
+            equal(cloud.state.batches, [400, 400, 1], 'пакетами по 400, остаток отдельно');
+        } finally {
+            restore();
+        }
+    });
+
+    it('граница приёма: второй обмен читает только то, что новее прошлого', async () => {
+        await clean();
+        const cloud = fakeCloud();
+        const restore = connect(cloud);
+
+        try {
+            const t = Date.now();
+
+            const чужое = (id, name) => ({
+                id, name, nameKey: migrations.normalizeName(name),
+                kind: 'weight', group: 'Спина', archived: false, createdAt: t, updatedAt: t
+            });
+
+            cloud.write('exercises', чужое('чужое-1', 'Тяга одной рукой'));
+            await sync.run({ silent: true });
+
+            assert(await dbService.findExerciseByName('Тяга одной рукой'), 'первый обмен забирает всё');
+
+            // Первый обмен ещё и отмечает полученное в облаке, и эта отметка
+            // возвращается эхом на втором. Второй обмен пропускается вхолостую:
+            // считать надо с покоя, а не с эха
+            await sync.run({ silent: true });
+            const после = cloud.state.readsBy.exercises;
+
+            cloud.write('exercises', чужое('чужое-2', 'Шраги'));
+            await sync.run({ silent: true });
+
+            assert(await dbService.findExerciseByName('Шраги'),
+                'новое после границы обязано приехать: иначе граница смотрит не туда');
+            equal(cloud.state.readsBy.exercises - после, 1,
+                'и читается только оно: уже полученное второй раз не запрашивается');
         } finally {
             restore();
         }
