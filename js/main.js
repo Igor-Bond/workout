@@ -12,21 +12,20 @@ import { i18n, t } from './core/i18n.js';
 import { actions } from './core/actions.js';
 import { viewport } from './core/viewport.js';
 import { install } from './core/install.js';
-import { updater } from './core/updater.js';
+import { registerServiceWorker } from './core/pwa.js';
+import { installTraps } from './core/traps.js';
 import { wakeLock } from './core/wakelock.js';
 import { restTimer } from './core/timer.js';
 import { fullscreen } from './core/fullscreen.js';
-import { journal } from './core/journal.js';
 import { ui } from './core/ui.js';
-import { dialog } from './core/dialog.js';
 import { dbService } from './services/db.js';
 import { migrations } from './services/migrations.js';
 import { sync } from './services/sync.js';
 import { storageGuard } from './services/storage.js';
-import { safety } from './core/safety.js';
-import { config } from './config.js';
 import { format } from './core/format.js';
 import { нужноЗнакомство } from './modules/intro.js';
+import { напомнитьПроСохранность } from './modules/care.js';
+import { суточнаяУборка } from './services/cleanup.js';
 import { забратьСЧасов } from './modules/watch.js';
 
 /*
@@ -98,190 +97,11 @@ actions.on('install', async () => {
 
 actions.on('dismiss-banner', (el) => app.hideBanner(el.dataset.banner));
 
-/**
- * Напоминание о сохранности: отложить на три дня или открыть профиль (ДАН-08, Р-256).
- *
- * «Позже» запоминается: плашка, которая возвращается при каждом запуске, учит
- * её не читать, а тому, кто копий делать не собирается, она просто мешает.
- */
-const ОТЛОЖИТЬ_НАПОМИНАНИЕ_МС = 3 * 86400000;
+// ================== ЛОВУШКИ УПАВШЕГО ==================
 
-actions.on('care-later', () => {
-    config.set('careUntil', Date.now() + ОТЛОЖИТЬ_НАПОМИНАНИЕ_МС);
-    app.hideBanner('care');
-});
-
-actions.on('care-open', () => {
-    app.hideBanner('care');
-    app.go('profile');
-});
-
-/**
- * Сказать, если обмен или копия давно молчат (§39, ДАН-08, Р-256).
- *
- * После обмена, а не до: на запуске он как раз и идёт, и «не проходил девять
- * дней» перед обменом, который сейчас пройдёт, было бы ложной тревогой.
- * Решение — в safety.warning, здесь только сбор того, что известно, и плашка.
- */
-async function напомнитьПроСохранность() {
-    const предупреждение = safety.warning({
-        now: Date.now(),
-        syncOn: sync.available,
-        syncSignedOut: sync.problem()?.kind === 'signed-out',
-        lastSync: sync.getLastSync(),
-        lastBackup: Number(config.get('lastBackupAt') || 0),
-        firstWorkoutAt: await dbService.firstWorkoutAt(),
-        snoozedUntil: Number(config.get('careUntil') || 0)
-    });
-
-    if (!предупреждение) return;
-
-    const { kind, days } = предупреждение;
-
-    const text = kind === 'signed-out'
-        ? t('Обмен с облаком выключен: вход перестал действовать. Войдите заново в профиле.')
-        : kind === 'sync-stale'
-            ? t('Обмен с облаком не проходил уже {сколько}. Проверьте связь или войдите заново.', {
-                сколько: format.count(days, format.WORDS.day)
-            })
-            : days === null
-                ? t('Копия в файл ещё ни разу не делалась. Если телефон потеряется, история пропадёт.')
-                : t('Копия в файл не делалась уже {сколько}. Если телефон потеряется, история пропадёт.', {
-                    сколько: format.count(days, format.WORDS.day)
-                });
-
-    app.showBanner('care', ui.html`
-        <span>${text}</span>
-        <span class="banner-actions">
-            <button class="banner-btn banner-btn-quiet" data-action="care-later">${t('Позже')}</button>
-            <button class="banner-btn" data-action="care-open">${t('В профиль')}</button>
-        </span>
-    `);
-}
-
-/**
- * Упавшее действие обязано быть видно.
- *
- * Молча потерянный подход — худшее, что может сделать журнал тренировок:
- * пользователь решит, что промахнулся по кнопке, и запишет его ещё раз или
- * не запишет вовсе.
- */
-actions.onError((error, name) => {
-    journal.add(error, name);
-
-    dialog.alert({
-        title: t('Не удалось выполнить действие'),
-        text: `${error?.message || error}\n\n${t('Если это повторяется — проверьте, есть ли место на устройстве и не открыто ли приложение в другой вкладке.')}`
-    });
-});
-
-/*
- * Всё остальное упавшее — тоже в журнал (§54).
- *
- * Через onError проходят только действия. Ошибка при отрисовке, отвалившийся
- * динамический импорт, необработанное обещание — всё это до сих пор жило
- * ровно до закрытия консоли, то есть не жило вовсе: консоль на телефоне не
- * открывают.
- */
-window.addEventListener('error', (e) => journal.add(e.error || e.message, 'страница'));
-window.addEventListener('unhandledrejection', (e) => journal.add(e.reason, 'обещание'));
-
-// ================== СЕРВИС-ВОРКЕР ==================
-
-/**
- * Обновление не применяется само: перезагрузка посреди записанного подхода
- * стоит дороже, чем задержка обновления. Пользователь нажимает «Обновить»
- * в полосе уведомления, и только тогда новая версия берёт управление.
- *
- * Так задумано с самого начала, но до Р-238 код делал обратное: воркер
- * занимал место сразу после скачивания, и страница перезагружалась через
- * секунду-две, где бы человек ни был.
- */
-function registerServiceWorker() {
-    if (!('serviceWorker' in navigator)) return;
-
-    // Была ли страница под управлением воркера до этой загрузки. Без этой
-    // проверки самая первая установка вызвала бы лишнюю перезагрузку.
-    const hadController = !!navigator.serviceWorker.controller;
-
-    navigator.serviceWorker.register('sw.js')
-        .then((reg) => {
-            // Установленное приложение страницу не перезагружает, а значит и
-            // не сверяет воркера. Проверка при возвращении закрывает это
-            updater.use(reg);
-            updater.watch();
-
-            // Версия, скачанная раньше и дождавшаяся нас: событие о ней
-            // прошло до этой загрузки, и без этой строки полоса не
-            // появилась бы никогда, пока её не нажмут из профиля
-            if (reg.waiting && navigator.serviceWorker.controller) app.showUpdateBanner();
-
-            reg.addEventListener('updatefound', () => {
-                const sw = reg.installing;
-                if (!sw) return;
-
-                sw.addEventListener('statechange', () => {
-                    if (sw.state === 'installed' && navigator.serviceWorker.controller) {
-                        app.showUpdateBanner();
-                    }
-                });
-            });
-        })
-        .catch((e) => console.error('[PWA] Не удалось зарегистрировать сервис-воркер:', e));
-
-    let reloading = false;
-
-    const reloadOnce = () => {
-        if (reloading) return;
-        reloading = true;
-        location.reload();
-    };
-
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!hadController) return;
-        reloadOnce();
-    });
-
-    /*
-     * «Обновить» в полосе: ожидающая версия занимает место, и страница
-     * перезагружается по controllerchange выше. Если ждать некому (версия уже
-     * заняла место, а полоса осталась на экране), страницу просто перечитываем.
-     *
-     * Запасной срок на случай, когда controllerchange не пришёл: кнопка,
-     * которая ничего не делает, хуже перезагрузки.
-     */
-    actions.on('apply-update', () => {
-        if (!updater.apply()) return reloadOnce();
-
-        setTimeout(reloadOnce, 4000);
-    });
-
-    /*
-     * Просьба проверить запас для офлайна.
-     *
-     * Кэш собирается при установке воркера, а установка запускается только
-     * при изменении его файла. Содержимое же браузер может вытеснить когда
-     * угодно — при нехватке места или чистке данных сайта. После этого
-     * офлайн молча отказывает и сам не чинится: файл воркера прежний,
-     * устанавливать нечего.
-     */
-    navigator.serviceWorker.ready.then((reg) => {
-        reg.active?.postMessage({ type: 'verify-precache' });
-    });
-
-    navigator.serviceWorker.addEventListener('message', (e) => {
-        // Воркер спрашивает, ждать ли ему кнопки «Обновить» (sw.js, install):
-        // отвечает только страница, которая умеет её обрабатывать
-        if (e.data?.type === 'can-wait-for-button') {
-            e.ports[0]?.postMessage({ ok: true });
-            return;
-        }
-
-        if (e.data?.type === 'precache-restored') {
-            console.log(`[PWA] Запас для офлайна восстановлен: было ${e.data.have}, стало ${e.data.restored}`);
-        }
-    });
-}
+// Упавшее действие и всё остальное упавшее попадают в журнал и на экран (§54).
+// Сами ловушки лежат в core/traps.js: здесь их не проверить (ПРО-04, Р-257)
+installTraps();
 
 // ================== СТАРТ ==================
 
@@ -443,50 +263,6 @@ async function boot() {
     суточнаяУборка().catch((e) => console.warn('[База] Очистка не удалась:', e));
 }
 
-/**
- * Суточная уборка: надгробия и свёртка давних дней еды (§36, §68).
- *
- * Мягкое удаление оставляет запись с отметкой deletedAt, чтобы стирание
- * доехало до других устройств. Через 90 дней надгробие уже никому не нужно.
- *
- * Но убрать его можно только после того, как удаление уехало в облако:
- * иначе на втором устройстве запись жива, и при следующем обмене она
- * вернётся — то есть удаление отменится само. Поэтому при включённой
- * синхронизации граница не может быть новее последнего успешного обмена,
- * а до первого обмена уборка не делается вовсе.
- *
- * Свёртка еды живёт здесь по той же причине и с той же оговоркой: она
- * оставляет за собой надгробия, и они обязаны доехать.
- */
-async function суточнаяУборка() {
-    const DAY = 86400000;
-
-    // Раз в сутки: перебирать таблицы при каждом запуске незачем
-    const lastRun = Number(await dbService.getSetting('lastPurgeAt', 0));
-    if (Date.now() - lastRun < DAY) return;
-
-    /** Докуда можно трогать: не новее последнего успешного обмена. */
-    const докуда = (срок) => sync.purgeBound(срок);
-
-    /*
-     * Год — не «как-нибудь», а срок, за который день перестаёт читаться
-     * подробно. Ход веса смотрят месяцами, а «что именно я ел 14 месяцев
-     * назад» не спрашивает никто.
-     */
-    const свёрнуто = await dbService.foldIntake({ before: докуда(Date.now() - 365 * DAY) });
-
-    const removed = await dbService.purgeDeleted({ before: докуда(Date.now() - 90 * DAY) });
-
-    await dbService.setSetting('lastPurgeAt', Date.now());
-
-    if (свёрнуто.days > 0) {
-        console.log(`[База] Свёрнуто давних дней еды: ${свёрнуто.days}, записей убрано: ${свёрнуто.removed}.`);
-    }
-
-    const total = Object.values(removed).reduce((sum, n) => sum + n, 0);
-    if (total > 0) console.log('[База] Убрано давно удалённых записей:', removed);
-}
-
 boot();
 
 /**
@@ -527,4 +303,5 @@ document.addEventListener('visibilitychange', () => {
     sync.now();
 });
 
-window.addEventListener('load', registerServiceWorker);
+// Регистрация воркера и разговор с ним — core/pwa.js (§42, ПРО-04, Р-257)
+window.addEventListener('load', () => registerServiceWorker({ onUpdate: () => app.showUpdateBanner() }));

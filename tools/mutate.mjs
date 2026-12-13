@@ -171,7 +171,49 @@ const МУТАНТЫ = {
     M57: ['js/core/safety.js', '            return null;\n        }\n\n        if (!firstWorkoutAt', '        }\n\n        if (!firstWorkoutAt'],
 
     // Выгрузка в файл не запоминает время (ДАН-08)
-    M58: ['js/services/backup.js', 'config.set(\'lastBackupAt\', payload.exportedAt);', '']
+    M58: ['js/services/backup.js', 'config.set(\'lastBackupAt\', payload.exportedAt);', ''],
+
+    // Точка входа на подделках (ПРО-04, Р-257)
+    // Ловушки: упавшее действие не пишется в журнал
+    M59: ['js/core/traps.js', '    actions.onError((error, name) => {\n        journal.add(error, name);', '    actions.onError((error, name) => {'],
+    // Ловушки: упавшее действие не показывается человеку
+    M60: ['js/core/traps.js', '        dialog.alert({', '        void ({'],
+    // Ловушки: ошибка страницы не пишется
+    M61: ['js/core/traps.js', "const onError = (e) => journal.add(e.error || e.message, 'страница');", 'const onError = () => {};'],
+    // Ловушки: необработанное обещание не пишется
+    M62: ['js/core/traps.js', "target.addEventListener('unhandledrejection', onRejection);", ''],
+    // Ловушки: снятые продолжают ловить
+    M63: ['js/core/traps.js', "target.removeEventListener('error', onError);", ''],
+    // Воркер: первая установка перезагружает страницу
+    M64: ['js/core/pwa.js', 'if (!hadController) return;', ''],
+    // Воркер: два controllerchange подряд — две перезагрузки
+    M65: ['js/core/pwa.js', 'if (reloading) return;', ''],
+    // Воркер: первая установка показывает полосу «Обновить»
+    M66: ['js/core/pwa.js', 'if (reg.waiting && nav.serviceWorker.controller) onUpdate();', 'if (reg.waiting) onUpdate();'],
+    // Воркер: «Обновить» не ставит запасной срок
+    M67: ['js/core/pwa.js', 'later(reloadOnce, 4000);', ''],
+    // Воркер: не отвечает, что страница ждёт кнопки
+    M68: ['js/core/pwa.js', 'e.ports[0]?.postMessage({ ok: true });', ''],
+    // Воркер: не просит сверить запас
+    M69: ['js/core/pwa.js', "reg.active?.postMessage({ type: 'verify-precache' });", ''],
+    // Уборка: раз в сутки не держится
+    M70: ['js/services/cleanup.js', 'if (now - lastRun < DAY) return { skipped: true };', ''],
+    // Уборка: граница не учитывает обмен
+    M71: ['js/services/cleanup.js', 'const докуда = (срок) => sync.purgeBound(срок);', 'const докуда = (срок) => срок;'],
+    // Уборка: не помнит, когда была
+    M72: ['js/services/cleanup.js', "await dbService.setSetting('lastPurgeAt', now);", ''],
+    // Напоминание: «Позже» не откладывает
+    M73: ['js/modules/care.js', "config.set('careUntil', Date.now() + ОТЛОЖИТЬ_НАПОМИНАНИЕ_МС);", ''],
+    // Напоминание: «Позже» не убирает плашку
+    M74: ['js/modules/care.js', "ОТЛОЖИТЬ_НАПОМИНАНИЕ_МС);\n    app.hideBanner('care');", 'ОТЛОЖИТЬ_НАПОМИНАНИЕ_МС);'],
+    // Напоминание: «В профиль» не ведёт в профиль
+    M75: ['js/modules/care.js', "app.go('profile');", ''],
+    // Меню упражнения: архивирование без вопроса о плане
+    M76: ['js/modules/exercises.js', 'if (!await убратьМожно(exercise)) return;', ''],
+    // Меню упражнения: удаление без подтверждения
+    M77: ['js/modules/exercises.js', '    if (!ok) return;\n\n    try {\n        await dbService.deleteExercise', '    try {\n        await dbService.deleteExercise'],
+    // Меню упражнения: объединение без подтверждения
+    M78: ['js/modules/exercises.js', '    if (!ok) return;\n\n    const result = await dbService.mergeExercises', '    const result = await dbService.mergeExercises']
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);
