@@ -114,7 +114,64 @@ const МУТАНТЫ = {
     M37: ['js/services/backup.js', 'exercises: result.exercises.filter((e) => usedExercises.has(e.id)),', 'exercises: result.exercises,'],
 
     // Окно подтверждения называет на одну тренировку больше, чем в файле версии 1
-    M38: ['js/services/backup.js', 'сколько: format.count(payload.v1.length, format.WORDS.workout)', 'сколько: format.count(payload.v1.length + 1, format.WORDS.workout)']
+    M38: ['js/services/backup.js', 'сколько: format.count(payload.v1.length, format.WORDS.workout)', 'сколько: format.count(payload.v1.length + 1, format.WORDS.workout)'],
+
+    // Отметка отправки прыгает вперёд, как только чужие часы убежали (ДАН-03)
+    M40: ['js/core/merge.js', 'nextSince(startedAt) {\n        return startedAt;', 'nextSince(startedAt) {\n        return startedAt + 86400000;'],
+
+    // Метка из будущего принимается как есть (ДАН-03)
+    M41: ['js/core/merge.js', 'if (!(stamp > now + CLOCK_SLACK)) return record;', 'if (true) return record;'],
+
+    // Запас на расхождение часов отсутствует: минута вперёд уже «из будущего» (ДАН-03)
+    M42: ['js/core/merge.js', 'if (!(stamp > now + CLOCK_SLACK)) return record;', 'if (!(stamp > now)) return record;'],
+
+    // Приём не приводит метку из будущего к «сейчас» (ДАН-03)
+    M43: ['js/services/sync.js', 'const remote = merge.tame(doc.data(), сейчас);', 'const remote = doc.data();'],
+
+    // Откат часов назад не замечается (ДАН-03)
+    M44: ['js/services/sync.js', 'const clockBack = sync.getLastSync() > startedAt + CLOCK_SLACK;', 'const clockBack = false;'],
+
+    // Смена аккаунта не сбрасывает отметки обмена (ДАН-06)
+    M45: ['js/services/sync.js', 'if (accountChanged) sync.reset();', 'if (false) sync.reset();'],
+
+    // Слияния из облака не доводятся до конца (ДАН-04)
+    M46: ['js/services/sync.js', 'await dbService.repointMerged();', ''],
+
+    // Удачный обмен не снимает запись о неудаче (ДАН-08)
+    M47: ['js/services/sync.js', 'sync.clearProblem();\n', '\n'],
+
+    // Граница уборки надгробий забывает, что обмен был, когда он выключен (ДАН-08)
+    M48: ['js/services/sync.js', '(sync.available || метка > 0)', 'sync.available'],
+
+    // Надгробие не говорит, во что упражнение влилось (ДАН-04)
+    M49: ['js/services/db.js', '{ deletedAt: now, updatedAt: now, mergedInto: targetId }', '{ deletedAt: now, updatedAt: now }'],
+
+    // Цепочка слияний обрывается на первом же надгробии (ДАН-04)
+    M50: ['js/services/db.js', 'id = row.mergedInto;', 'return null;'],
+
+    // Удаление упражнения снова стирает запись совсем (Р-256)
+    M51: ['js/services/db.js', 'await db.exercises.update(id, { deletedAt: now, updatedAt: now });', 'await db.exercises.delete(id);'],
+
+    // Слияние не ищет ссылки в шаблонах (ДАН-04)
+    M52: ['js/services/db.js', 'for (const t of await db.templates.toArray()) ссылки(t.items);', ''],
+
+    // Слияние не ищет ссылки в планах тренировок (ДАН-04)
+    M53: ['js/services/db.js', '            ссылки(w.plan);\n', ''],
+
+    // Вход под другой записью не спрашивает подтверждения (ДАН-06)
+    M54: ['js/modules/profile.js', 'if (sync.accountChanged(user.uid)) {', 'if (false) {'],
+
+    // Просьба закрепить хранилище не уходит, даже если оно не закреплено (ДАН-07)
+    M55: ['js/services/storage.js', 'if (!now.supported || now.persisted) return now;', 'return now;'],
+
+    // Напоминание о копии не учитывает отложенное (ДАН-08)
+    M56: ['js/core/safety.js', 'if (now < snoozedUntil) return null;', ''],
+
+    // Исправный обмен не заменяет копию в файл (ДАН-08)
+    M57: ['js/core/safety.js', '            return null;\n        }\n\n        if (!firstWorkoutAt', '        }\n\n        if (!firstWorkoutAt'],
+
+    // Выгрузка в файл не запоминает время (ДАН-08)
+    M58: ['js/services/backup.js', 'config.set(\'lastBackupAt\', payload.exportedAt);', '']
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

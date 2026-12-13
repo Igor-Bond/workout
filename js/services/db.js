@@ -188,6 +188,94 @@ function newId() {
 const alive = (record) => !!record && !record.deletedAt;
 
 /**
+ * Замена ссылки на упражнение в списке плана или шаблона.
+ *
+ * Оба упражнения могли встречаться в одной тренировке — тогда после замены в
+ * плане окажутся две записи об одном и том же. Их надо слить, а не оставить
+ * рядом: иначе прогресс будет считать одно упражнение дважды.
+ *
+ * Пусто (null), если ссылок на исходное нет: переписывать нечего.
+ */
+function rewriteItems(items = [], sourceId, targetId) {
+    if (!items.some((i) => i.exerciseId === sourceId)) return null;
+
+    const result = [];
+
+    for (const item of items) {
+        const next = item.exerciseId === sourceId ? { ...item, exerciseId: targetId } : item;
+        const existing = result.find((r) => r.exerciseId === next.exerciseId);
+
+        if (!existing) {
+            result.push(next);
+            continue;
+        }
+
+        existing.plannedSets = (existing.plannedSets || 0) + (next.plannedSets || 0);
+        existing.note = existing.note || next.note;
+        existing.skipped = existing.skipped && next.skipped;
+    }
+
+    return result;
+}
+
+/**
+ * Всё, что ссылалось на исходное упражнение, теперь ссылается на целевое
+ * (§5.1, ДАН-04).
+ *
+ * Подходы, планы и сводки тренировок, пункты шаблонов. Общая для слияния,
+ * которое человек или запуск делает у себя, и для слияния, которое пришло из
+ * облака: второе устройство могло записать тренировку на двойнике до того,
+ * как узнало, что двойник влился.
+ *
+ * Вызывается внутри транзакции вызывающего: таблицы sets, workouts и
+ * templates должны быть среди её таблиц.
+ */
+async function repointRefs(sourceId, targetId, now) {
+    const moved = { sets: 0, workouts: 0, templates: 0 };
+
+    const sets = await db.sets.where('exerciseId').equals(sourceId).toArray();
+
+    if (sets.length) {
+        await db.sets.bulkPut(sets.map((s) => ({ ...s, exerciseId: targetId, updatedAt: now })));
+        moved.sets = sets.length;
+    }
+
+    for (const workout of await db.workouts.toArray()) {
+        const plan = rewriteItems(workout.plan, sourceId, targetId);
+        const touchesSets = workout.summary?.exerciseIds?.includes(sourceId);
+
+        if (!plan && !touchesSets) continue;
+
+        // Список упражнений в сводке тоже ссылается на исходное
+        // упражнение — без пересчёта история показывала бы старое
+        // название до следующего изменения тренировки
+        const summary = touchesSets
+            ? { ...workout.summary, exerciseIds: [...new Set(
+                workout.summary.exerciseIds.map((id) => (id === sourceId ? targetId : id))
+            )] }
+            : workout.summary;
+
+        await db.workouts.update(workout.id, {
+            plan: plan || workout.plan,
+            summary,
+            updatedAt: now
+        });
+
+        moved.workouts += 1;
+    }
+
+    for (const template of await db.templates.toArray()) {
+        const items = rewriteItems(template.items, sourceId, targetId);
+        if (!items) continue;
+
+        await db.templates.update(template.id, { items, updatedAt: now });
+        moved.templates += 1;
+    }
+
+    return moved;
+}
+
+/**
  * Кто хочет знать, что тренировка завершена.
  *
  * База про облако не знает и знать не должна — она только объявляет о
@@ -393,7 +481,14 @@ export const dbService = {
             throw new Error(t('Упражнение встречается в истории — его можно только архивировать'));
         }
 
-        await db.exercises.delete(id);
+        /*
+         * Мягко, как и всё остальное (§36, Р-256). Бесследно стёртое
+         * упражнение обмен не видит: оно оставалось в облаке и на втором
+         * устройстве, и с первым же обменом возвращалось обратно, а человек
+         * заново стирал то, что уже стёр.
+         */
+        const now = Date.now();
+        await db.exercises.update(id, { deletedAt: now, updatedAt: now });
     },
 
     /**
@@ -420,75 +515,10 @@ export const dbService = {
         if (!target) throw new Error(t('Целевое упражнение не найдено'));
 
         const now = Date.now();
-        const moved = { sets: 0, workouts: 0, templates: 0 };
-
-        /**
-         * Замена ссылки в списке упражнений плана или шаблона.
-         *
-         * Оба упражнения могли встречаться в одной тренировке — тогда после
-         * замены в плане окажутся две записи об одном и том же. Их надо
-         * слить, а не оставить рядом: иначе прогресс будет считать одно
-         * упражнение дважды.
-         */
-        const rewrite = (items = []) => {
-            if (!items.some((i) => i.exerciseId === sourceId)) return null;
-
-            const result = [];
-
-            for (const item of items) {
-                const next = item.exerciseId === sourceId ? { ...item, exerciseId: targetId } : item;
-                const existing = result.find((r) => r.exerciseId === next.exerciseId);
-
-                if (!existing) {
-                    result.push(next);
-                    continue;
-                }
-
-                existing.plannedSets = (existing.plannedSets || 0) + (next.plannedSets || 0);
-                existing.note = existing.note || next.note;
-                existing.skipped = existing.skipped && next.skipped;
-            }
-
-            return result;
-        };
+        let moved = { sets: 0, workouts: 0, templates: 0 };
 
         await db.transaction('rw', db.exercises, db.sets, db.workouts, db.templates, async () => {
-            const sets = await db.sets.where('exerciseId').equals(sourceId).toArray();
-
-            await db.sets.bulkPut(sets.map((s) => ({ ...s, exerciseId: targetId, updatedAt: now })));
-            moved.sets = sets.length;
-
-            for (const workout of await db.workouts.toArray()) {
-                const plan = rewrite(workout.plan);
-                const touchesSets = workout.summary?.exerciseIds?.includes(sourceId);
-
-                if (!plan && !touchesSets) continue;
-
-                // Список упражнений в сводке тоже ссылается на исходное
-                // упражнение — без пересчёта история показывала бы старое
-                // название до следующего изменения тренировки
-                const summary = touchesSets
-                    ? { ...workout.summary, exerciseIds: [...new Set(
-                        workout.summary.exerciseIds.map((id) => (id === sourceId ? targetId : id))
-                    )] }
-                    : workout.summary;
-
-                await db.workouts.update(workout.id, {
-                    plan: plan || workout.plan,
-                    summary,
-                    updatedAt: now
-                });
-
-                moved.workouts += 1;
-            }
-
-            for (const template of await db.templates.toArray()) {
-                const items = rewrite(template.items);
-                if (!items) continue;
-
-                await db.templates.update(template.id, { items, updatedAt: now });
-                moved.templates += 1;
-            }
+            moved = await repointRefs(sourceId, targetId, now);
 
             /*
              * Свойства победителя дополняются свойствами проигравшего (§5.1).
@@ -545,11 +575,97 @@ export const dbService = {
 
             // Мягко, а не совсем: обмен сводит записи по идентификатору и
             // о бесследно исчезнувшем упражнении не узнает — второе
-            // устройство прислало бы его обратно, и двойник вернулся бы
-            await db.exercises.update(sourceId, { deletedAt: now, updatedAt: now });
+            // устройство прислало бы его обратно, и двойник вернулся бы.
+            //
+            // И с указанием, во что влилось (ДАН-04, Р-256): устройство,
+            // записавшее подходы на двойнике до того, как узнало о слиянии,
+            // переносит их по этой отметке, а не оставляет висеть на погашенном
+            await db.exercises.update(sourceId, { deletedAt: now, updatedAt: now, mergedInto: targetId });
         });
 
         return { ...moved, from: source.name, to: target.name };
+    },
+
+    /**
+     * Победитель слияния по цепочке надгробий (ДАН-04, Р-256).
+     *
+     * Двойник мог влиться в упражнение, которое само потом влилось в третье, —
+     * тогда идут дальше, пока не встретится живое. Круг и обрыв цепи дают null:
+     * переносить некуда, и подходы остаются как есть, а не теряются.
+     */
+    async mergeTarget(dead) {
+        const seen = new Set([dead.id]);
+        let id = dead.mergedInto;
+
+        for (let hop = 0; hop < 16 && id && !seen.has(id); hop++) {
+            seen.add(id);
+
+            const row = await db.exercises.get(id);
+            if (!row) return null;
+            if (!row.deletedAt) return row;
+
+            id = row.mergedInto;
+        }
+
+        return null;
+    },
+
+    /**
+     * Слияния, пришедшие из облака, доводятся до конца (ДАН-04, Р-256).
+     *
+     * Устройство, не знавшее о слиянии, записало тренировку на двойнике. После
+     * обмена двойник погашен, а подходы так и висят на нём: у упражнения-победителя
+     * они не видны ни в рекордах, ни в динамике, ни в «в прошлый раз», а через
+     * девяносто дней надгробие уберут, и подходы останутся без упражнения.
+     *
+     * Вызывается после приёма всех таблиц: тренировка с двойником могла
+     * приехать тем же обменом, что и слияние, и позже него.
+     *
+     * Дёшево, когда нечего делать: надгробия со ссылкой на победителя — редкость.
+     */
+    async repointMerged() {
+        const погашенные = await db.exercises.filter((e) => e.deletedAt && e.mergedInto).toArray();
+        if (погашенные.length === 0) return { sets: 0, workouts: 0, templates: 0 };
+
+        // Одним проходом: где ещё остались ссылки на погашенные
+        const ещёНужны = new Set();
+
+        for (const e of погашенные) {
+            if ((await db.sets.where('exerciseId').equals(e.id).count()) > 0) ещёНужны.add(e.id);
+        }
+
+        const ссылки = (items = []) => items.forEach((i) => {
+            if (погашенные.some((e) => e.id === i.exerciseId)) ещёНужны.add(i.exerciseId);
+        });
+
+        for (const w of await db.workouts.toArray()) {
+            ссылки(w.plan);
+            (w.summary?.exerciseIds || []).forEach((id) => ссылки([{ exerciseId: id }]));
+        }
+
+        for (const t of await db.templates.toArray()) ссылки(t.items);
+
+        const итог = { sets: 0, workouts: 0, templates: 0 };
+        if (ещёНужны.size === 0) return итог;
+
+        const now = Date.now();
+
+        for (const e of погашенные) {
+            if (!ещёНужны.has(e.id)) continue;
+
+            const цель = await dbService.mergeTarget(e);
+            if (!цель) continue;
+
+            await db.transaction('rw', db.sets, db.workouts, db.templates, async () => {
+                const moved = await repointRefs(e.id, цель.id, now);
+
+                итог.sets += moved.sets;
+                итог.workouts += moved.workouts;
+                итог.templates += moved.templates;
+            });
+        }
+
+        return итог;
     },
 
     /**
@@ -610,6 +726,15 @@ export const dbService = {
     },
 
     // ================== ТРЕНИРОВКИ (§4) ==================
+
+    /**
+     * Когда начата самая давняя из живых тренировок, или null, если их нет
+     * (ДАН-08, Р-256). По ней видно, сколько человек уже доверил приложению.
+     */
+    async firstWorkoutAt() {
+        const first = await db.workouts.orderBy('startedAt').filter(alive).first();
+        return first ? first.startedAt : null;
+    },
 
     /**
      * Активная тренировка или null. Она всегда одна (§18).

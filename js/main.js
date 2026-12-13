@@ -22,6 +22,9 @@ import { dialog } from './core/dialog.js';
 import { dbService } from './services/db.js';
 import { migrations } from './services/migrations.js';
 import { sync } from './services/sync.js';
+import { storageGuard } from './services/storage.js';
+import { safety } from './core/safety.js';
+import { config } from './config.js';
 import { format } from './core/format.js';
 import { нужноЗнакомство } from './modules/intro.js';
 import { забратьСЧасов } from './modules/watch.js';
@@ -33,7 +36,13 @@ import { забратьСЧасов } from './modules/watch.js';
  * уезжала никуда: браузер обрывает запросы вместе со страницей, а следующего
  * запуска могло и не быть — человек закрыл окно и взял телефон.
  */
-dbService.onWorkoutFinished(() => sync.now());
+dbService.onWorkoutFinished(() => {
+    // Первая законченная тренировка — первое, что стоит беречь: браузеры
+    // охотнее закрепляют хранилище тем, у кого уже есть что терять (ДАН-07, Р-256)
+    storageGuard.ask();
+
+    return sync.now();
+});
 
 /**
  * Обмен, после которого экран показывает приехавшее (§39).
@@ -46,7 +55,7 @@ dbService.onWorkoutFinished(() => sync.now());
  * ничего, и дёргать экран при каждом запуске и возвращении незачем.
  */
 function обменяться(options) {
-    sync.now(options)?.then((result) => {
+    return sync.now(options)?.then((result) => {
         if (result?.received) app.render();
     });
 }
@@ -88,6 +97,67 @@ actions.on('install', async () => {
 });
 
 actions.on('dismiss-banner', (el) => app.hideBanner(el.dataset.banner));
+
+/**
+ * Напоминание о сохранности: отложить на три дня или открыть профиль (ДАН-08, Р-256).
+ *
+ * «Позже» запоминается: плашка, которая возвращается при каждом запуске, учит
+ * её не читать, а тому, кто копий делать не собирается, она просто мешает.
+ */
+const ОТЛОЖИТЬ_НАПОМИНАНИЕ_МС = 3 * 86400000;
+
+actions.on('care-later', () => {
+    config.set('careUntil', Date.now() + ОТЛОЖИТЬ_НАПОМИНАНИЕ_МС);
+    app.hideBanner('care');
+});
+
+actions.on('care-open', () => {
+    app.hideBanner('care');
+    app.go('profile');
+});
+
+/**
+ * Сказать, если обмен или копия давно молчат (§39, ДАН-08, Р-256).
+ *
+ * После обмена, а не до: на запуске он как раз и идёт, и «не проходил девять
+ * дней» перед обменом, который сейчас пройдёт, было бы ложной тревогой.
+ * Решение — в safety.warning, здесь только сбор того, что известно, и плашка.
+ */
+async function напомнитьПроСохранность() {
+    const предупреждение = safety.warning({
+        now: Date.now(),
+        syncOn: sync.available,
+        syncSignedOut: sync.problem()?.kind === 'signed-out',
+        lastSync: sync.getLastSync(),
+        lastBackup: Number(config.get('lastBackupAt') || 0),
+        firstWorkoutAt: await dbService.firstWorkoutAt(),
+        snoozedUntil: Number(config.get('careUntil') || 0)
+    });
+
+    if (!предупреждение) return;
+
+    const { kind, days } = предупреждение;
+
+    const text = kind === 'signed-out'
+        ? t('Обмен с облаком выключен: вход перестал действовать. Войдите заново в профиле.')
+        : kind === 'sync-stale'
+            ? t('Обмен с облаком не проходил уже {сколько}. Проверьте связь или войдите заново.', {
+                сколько: format.count(days, format.WORDS.day)
+            })
+            : days === null
+                ? t('Копия в файл ещё ни разу не делалась. Если телефон потеряется, история пропадёт.')
+                : t('Копия в файл не делалась уже {сколько}. Если телефон потеряется, история пропадёт.', {
+                    сколько: format.count(days, format.WORDS.day)
+                });
+
+    app.showBanner('care', ui.html`
+        <span>${text}</span>
+        <span class="banner-actions">
+            <button class="banner-btn banner-btn-quiet" data-action="care-later">${t('Позже')}</button>
+            <button class="banner-btn" data-action="care-open">${t('В профиль')}</button>
+        </span>
+    `);
+}
 
 /**
  * Упавшее действие обязано быть видно.
@@ -352,7 +422,19 @@ async function boot() {
 
     // Обмен с облаком — после первой отрисовки и молча: он не должен
     // задерживать запуск, а без входа его вообще не будет (§39)
-    обменяться();
+    const обмен = обменяться();
+
+    // Напоминание о копии — когда обмен отработал: до него «обмен молчит» ещё
+    // может оказаться неправдой (ДАН-08, Р-256)
+    Promise.resolve(обмен)
+        .then(напомнитьПроСохранность)
+        .catch((e) => console.warn('[Сохранность] Не удалось проверить:', e));
+
+    // Закрепление хранилища — тому, у кого уже есть история: новичку беречь
+    // нечего, а некоторые браузеры спрашивают человека (ДАН-07, Р-256)
+    dbService.firstWorkoutAt()
+        .then((первая) => (первая ? storageGuard.ask() : null))
+        .catch((e) => console.warn('[Хранилище] Не удалось попросить закрепление:', e));
 
     // Данные с часов — тем же порядком (§62.1): после отрисовки, молча и не
     // чаще раза в три часа
@@ -384,7 +466,7 @@ async function суточнаяУборка() {
     if (Date.now() - lastRun < DAY) return;
 
     /** Докуда можно трогать: не новее последнего успешного обмена. */
-    const докуда = (срок) => (sync.available ? Math.min(срок, sync.getLastSync()) : срок);
+    const докуда = (срок) => sync.purgeBound(срок);
 
     /*
      * Год — не «как-нибудь», а срок, за который день перестаёт читаться

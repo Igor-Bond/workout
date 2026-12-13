@@ -19,6 +19,8 @@ import { dbService } from '../services/db.js';
 import { auth } from '../services/auth.js';
 import { sync } from '../services/sync.js';
 import { backup } from '../services/backup.js';
+import { storageGuard } from '../services/storage.js';
+import { safety } from '../core/safety.js';
 import { dates } from '../core/dates.js';
 import { restTimer } from '../core/timer.js';
 import { journal } from '../core/journal.js';
@@ -186,13 +188,27 @@ function syncBlock() {
     }
 
     if (!auth.isSignedIn) {
+        /*
+         * Обмен выключился сам, потому что вход перестал действовать, и сказать
+         * об этом надо здесь (ДАН-08, Р-256): иначе человек видит прежнее
+         * «вход не выполнен» и не знает, что до этого обмен работал и встал.
+         */
+        const встал = sync.problem()?.kind === 'signed-out';
+
         return ui.html`
-            ${ui.empty(t('Вход не выполнен. Локальные данные при входе не стираются — они объединятся с облачными.'))}
+            ${ui.empty(встал
+                ? t('Обмен выключен: вход перестал действовать. Войдите заново — локальные данные на месте и объединятся с облачными.')
+                : t('Вход не выполнен. Локальные данные при входе не стираются — они объединятся с облачными.'))}
             <button class="btn btn-accent" data-action="sync-in">${t('Войти через Google')}</button>
         `;
     }
 
     const last = sync.getLastSync();
+    const problem = sync.problem();
+
+    // Давность называется словами, а не оставляется за датой: «Последний обмен:
+    // 3 ноября» не говорит, что это давно (ДАН-08, Р-256)
+    const дней = last ? Math.floor((Date.now() - last) / 86400000) : 0;
 
     return ui.html`
         <div class="info-row"><span>${t('Учётная запись')}</span><strong>${auth.user?.email || t('вход выполнен')}</strong></div>
@@ -200,6 +216,12 @@ function syncBlock() {
             <span>${t('Последний обмен')}</span>
             <strong>${last ? dates.formatDateTime(last) : t('ещё не было')}</strong>
         </div>
+        ${дней >= safety.SYNC_STALE_DAYS ? ui.html`
+            <p class="hint is-warn">${t('Обмен не проходил уже {сколько}.', { сколько: format.count(дней, format.WORDS.day) })}</p>
+        ` : ''}
+        ${problem?.kind === 'error' ? ui.html`
+            <p class="hint is-warn">${t('Последняя попытка не удалась: {причина}', { причина: problem.message || t('причина неизвестна') })}</p>
+        ` : ''}
 
         <button class="btn btn-accent" data-action="sync-now">${t('Синхронизировать')}</button>
         <button class="btn btn-ghost" data-action="sync-full">${t('Полный обмен заново')}</button>
@@ -232,6 +254,8 @@ export const profile = {
 
         const counts = await dbService.stats();
         const imported = await dbService.getSetting('v1ImportSummary');
+        const хранилище = await storageGuard.state();
+        const выгружено = Number(config.get('lastBackupAt') || 0);
 
         // Состояние входа известно только после подъёма SDK, но поднимать
         // его ради тех, кто облаком не пользуется, незачем: раздел и без
@@ -462,6 +486,17 @@ export const profile = {
                     </div>
                 ` : ''}
 
+                ${хранилище.supported ? ui.html`
+                    <div class="info-row">
+                        <span>${t('Хранилище браузера')}</span>
+                        <strong>${хранилище.persisted ? t('закреплено') : t('не закреплено')}</strong>
+                    </div>
+                ` : ''}
+                ${хранилище.supported && !хранилище.persisted ? ui.html`
+                    <p class="hint">${t('Браузер вправе стереть данные при нехватке места. Закрепление просит его этого не делать; копия в файл защищает в любом случае.')}</p>
+                    <button class="btn btn-ghost" data-action="storage-persist">${t('Закрепить')}</button>
+                ` : ''}
+
                 <button class="btn btn-ghost" data-action="nav" data-screen="exercises">
                     ${t('Справочник упражнений')}
                 </button>
@@ -478,6 +513,10 @@ export const profile = {
                 <p class="hint">
                     ${t('Файл на диске не зависит от облака и учётной записи — это копия, которая целиком в ваших руках.')}
                 </p>
+                <div class="info-row">
+                    <span>${t('Последняя выгрузка')}</span>
+                    <strong>${выгружено ? dates.formatDateTime(выгружено) : t('ещё не было')}</strong>
+                </div>
                 <button class="btn btn-ghost" data-action="backup-save">${t('Выгрузить в файл')}</button>
                 <button class="btn btn-ghost" data-action="backup-load">${t('Загрузить из файла')}</button>
                 <input type="file" id="backup-file" accept="application/json,.json" hidden>
@@ -556,6 +595,30 @@ actions.on('sync-in', async () => {
         if (!user) {
             dialog.close();
             return app.render();
+        }
+
+        /*
+         * Другая учётная запись — другое облако (ДАН-06, Р-256).
+         *
+         * Локальная история уедет туда целиком, а то, что лежит в облаке этой
+         * записи, смешается с локальной базой. Если это не то, что человек
+         * хотел (вошёл не под своей записью), узнать об этом надо до обмена.
+         */
+        if (sync.accountChanged(user.uid)) {
+            dialog.close();
+
+            const ok = await dialog.confirm({
+                title: t('Другая учётная запись'),
+                text: t('Раньше обмен шёл под другой записью. Локальные данные объединятся с облаком этой: вся история уедет туда, а то, что там уже лежит, придёт сюда.'),
+                confirmText: t('Объединить')
+            });
+
+            if (!ok) {
+                await auth.signOut();
+                return app.render();
+            }
+
+            dialog.waiting({ title: t('Вход через Google'), text: t('Первый обмен: выкладываю то, что уже записано.') });
         }
 
         // Признак «облако включено» — по нему приложение решает поднимать
@@ -642,6 +705,27 @@ actions.on('sync-out', async () => {
 
     await auth.signOut();
     config.set('syncEnabled', false);
+
+    // Вышел сам — это не поломка, напоминать о ней незачем (ДАН-08, Р-256)
+    sync.clearProblem();
+
+    app.render();
+});
+
+// ================== ХРАНИЛИЩЕ (ДАН-07, Р-256) ==================
+
+actions.on('storage-persist', async () => {
+    const состояние = await storageGuard.ask();
+
+    // Браузер вправе отказать, и тогда человеку надо сказать, что делать
+    // дальше, а не оставить его с кнопкой, которая ничего не меняет
+    if (!состояние.persisted) {
+        await dialog.alert({
+            title: t('Браузер не закрепил хранилище'),
+            text: t('Обычно он соглашается для установленного приложения и для тех, кем пользуются часто. Копия в файл защищает в любом случае.')
+        });
+    }
+
     app.render();
 });
 

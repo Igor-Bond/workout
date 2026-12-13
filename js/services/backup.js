@@ -150,6 +150,10 @@ export const backup = {
         // Отпускаем память не сразу: часть браузеров ещё читает ссылку
         setTimeout(() => URL.revokeObjectURL(url), 10000);
 
+        // Когда сделана последняя копия, нужно знать, чтобы напомнить, когда
+        // пора следующую (ДАН-08, Р-256): о давности копии больше сказать нечем
+        config.set('lastBackupAt', payload.exportedAt);
+
         return payload;
     },
 

@@ -71,6 +71,7 @@ await import('./suites/guide.test.js');
 await import('./suites/lang-coverage.test.js');
 await import('./suites/lang-source.test.js');
 await import('./suites/lang-dialogs.test.js');
+await import('./suites/sync-safety.test.js');
 await import('./suites/e2e.test.js');
 
 /*

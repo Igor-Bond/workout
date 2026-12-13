@@ -19,7 +19,7 @@
  * иначе у пользователей останется старый кэш.
  */
 
-const APP_VERSION = 'v333';
+const APP_VERSION = 'v334';
 
 // По префиксу активация отличает свои прежние кэши от кэшей соседей по
 // адресу — см. там
@@ -71,6 +71,7 @@ const PRECACHE_URLS = [
     'js/core/interval.js',
     'js/core/kinds.js',
     'js/core/journal.js',
+    'js/core/safety.js',
     'js/core/prefix.js',
     'js/core/beeper.js',
     'js/core/updater.js',
@@ -100,6 +101,7 @@ const PRECACHE_URLS = [
     'js/services/scale.js',
     'js/services/auth.js',
     'js/services/sync.js',
+    'js/services/storage.js',
     'js/services/ai.js',
     'js/services/backup.js',
     'js/firebase.config.js',

@@ -18,7 +18,7 @@
 import { t } from '../core/i18n.js';
 import { auth } from './auth.js';
 import { dbService } from './db.js';
-import { merge, SYNCED, SYNCED_SETTINGS } from '../core/merge.js';
+import { merge, SYNCED, SYNCED_SETTINGS, CLOCK_SLACK } from '../core/merge.js';
 import { config } from '../config.js';
 
 const LAST_SYNC_KEY = 'lastSync';
@@ -48,6 +48,26 @@ const STAMPED_KEY = 'syncStamped';
  * раз целиком. Стоит это одного полного прохода по ней — и только по ней.
  */
 const PULLED_KEY = 'syncPulled';
+
+/**
+ * Чьё облако это устройство обслуживало в последний раз (ДАН-06, Р-256).
+ *
+ * Отметки обмена (последний обмен, граница приёма, «проставлены», «прочитаны»)
+ * описывают отношения с одним облаком. Войти под другой учётной записью и
+ * оставить их прежними значит объявить новое облако синхронизированным: туда
+ * поедут только записи новее старой отметки, а вся прежняя история останется
+ * дома.
+ */
+const UID_KEY = 'syncUid';
+
+/**
+ * Чем кончился последний обмен, если плохо (ДАН-08, Р-256).
+ *
+ * Тихий обмен о неудаче никому не говорит: ошибка уходила слушателям, которых
+ * на главном экране нет. Теперь причина записывается и видна в профиле, а
+ * при долгом молчании — в напоминании. Удачный обмен запись снимает.
+ */
+const PROBLEM_KEY = 'syncProblem';
 
 const listeners = new Set();
 
@@ -131,6 +151,8 @@ export const sync = {
         // Таблицы, до которых это устройство ещё не добиралось целиком (Р-160)
         const читанные = new Set(config.get(PULLED_KEY) || []);
 
+        const сейчас = Date.now();
+
         for (const name of SYNCED) {
             const { query, where, getDocs, Timestamp } = ctx.fs;
 
@@ -146,7 +168,10 @@ export const sync = {
             const workouts = [];
 
             for (const doc of snapshot.docs) {
-                const remote = doc.data();
+                // Метка из будущего — чужие часы убежали: приводится к «сейчас»,
+                // иначе запись выигрывала бы споры до тех пор, пока время не
+                // догонит её (ДАН-03, Р-256)
+                const remote = merge.tame(doc.data(), сейчас);
 
                 // Граница двигается по всему увиденному, а не только по
                 // применённому: иначе чужая запись, которую мы отклонили как
@@ -343,13 +368,6 @@ export const sync = {
         if (!silent) emit('running', t('Синхронизация…'));
 
         const startedAt = Date.now();
-        const since = sync.getLastSync();
-        const cursor = sync.getCursor();
-
-        // Ещё не проставлены отметки сервера — значит этот обмен обязан
-        // переклеймить всё, что у нас есть, иначе часть истории останется
-        // невидимой для обычного приёма
-        const stamp = !config.get(STAMPED_KEY);
 
         try {
             // Поднимает SDK и восстанавливает сессию, если её ещё не поднимали
@@ -358,13 +376,41 @@ export const sync = {
             // Сессия могла истечь или быть отозвана на стороне Google
             if (!auth.isSignedIn) {
                 config.set('syncEnabled', false);
+
+                // Тихо выключить обмен и ничего не сказать нельзя (ДАН-08, Р-256):
+                // причина остаётся записанной, пока человек не войдёт заново
+                sync.markProblem({ kind: 'signed-out' });
+
                 if (!silent) emit('error', t('Вход больше не действует — войдите заново'));
                 return { skipped: 'signed-out' };
             }
 
             const ctx = await auth.context();
 
-            const { applied, appliedRecords, seen, settings } = await sync.pull(ctx, cursor);
+            // Другая учётная запись — другое облако: старые отметки к нему не
+            // подходят, и первый обмен идёт по всей истории (ДАН-06, Р-256)
+            const accountChanged = sync.accountChanged(ctx.uid);
+            if (accountChanged) sync.reset();
+            config.set(UID_KEY, ctx.uid);
+
+            const cursor = sync.getCursor();
+
+            // Часы откатили назад: отметка последнего обмена стоит впереди
+            // «сейчас», и всё записанное после отката старше неё — оно не
+            // уехало бы никогда. Тогда отправка идёт по всей истории (ДАН-03, Р-256)
+            const clockBack = sync.getLastSync() > startedAt + CLOCK_SLACK;
+            const since = clockBack ? 0 : sync.getLastSync();
+
+            // Ещё не проставлены отметки сервера — значит этот обмен обязан
+            // переклеймить всё, что у нас есть, иначе часть истории останется
+            // невидимой для обычного приёма
+            const stamp = !config.get(STAMPED_KEY);
+
+            const { applied, seen, settings } = await sync.pull(ctx, cursor);
+
+            // Слияния двойников, пришедшие из облака, — до конца: подходы,
+            // записанные на двойнике, переезжают к победителю (ДАН-04, Р-256)
+            await dbService.repointMerged();
 
             // Между приёмом и отправкой: двойники приезжают именно с обменом
             // (§5.1), а сведение их переписывает тренировки и шаблоны — и это
@@ -374,7 +420,8 @@ export const sync = {
             const sent = await sync.push(ctx, since, applied, { everything: stamp, settings });
             if (stamp) config.set(STAMPED_KEY, true);
 
-            sync.setLastSync(merge.nextSince(startedAt, appliedRecords));
+            sync.setLastSync(merge.nextSince(startedAt));
+            sync.clearProblem();
 
             /*
              * Граница приёма двигается только по тому, что мы правда
@@ -388,6 +435,7 @@ export const sync = {
             if (nextCursor > cursor) sync.setCursor(nextCursor);
 
             const result = { received: applied.size, sent, merged: merged.length, at: Date.now() };
+            if (accountChanged) result.account = 'changed';
 
             if (!silent) {
                 // Про сведённые двойники сказать обязательно: обмен переписал
@@ -405,6 +453,8 @@ export const sync = {
             return result;
         } catch (e) {
             console.error('[Обмен] Ошибка:', e);
+
+            sync.markProblem({ kind: 'error', message: e?.message || String(e) });
 
             // Метка последней синхронизации не сдвигается: неотправленное
             // должно уехать при следующей попытке, а не пропасть
@@ -446,6 +496,42 @@ export const sync = {
         // нужно ровно для одного — узнать, что чужое приехало, и перерисовать
         // экран. Ошибка уже погашена здесь, снаружи её ловить не надо
         return sync.run({ silent: true }).catch(() => null);
+    },
+
+    /** Другой ли это аккаунт, чем тот, под которым обменивались раньше (ДАН-06, Р-256). */
+    accountChanged(uid) {
+        const bound = config.get(UID_KEY);
+        return !!bound && bound !== uid;
+    },
+
+    /** Чем кончился последний обмен, если плохо: { kind, message?, at } или null (ДАН-08, Р-256). */
+    problem() {
+        const p = config.get(PROBLEM_KEY);
+        return p?.kind ? p : null;
+    },
+
+    markProblem(problem) {
+        config.set(PROBLEM_KEY, { ...problem, at: problem.at || Date.now() });
+    },
+
+    clearProblem() {
+        config.set(PROBLEM_KEY, null);
+    },
+
+    /**
+     * Докуда можно убирать надгробия (§36, ДАН-08, Р-256).
+     *
+     * Не новее последнего успешного обмена: удаление, не доехавшее до облака,
+     * убрав надгробие, вернулось бы оттуда живым записью. Раньше граница
+     * учитывалась, только пока обмен включён; а он выключается тихо (вход
+     * перестал действовать), и надгробия старше девяноста дней убирались,
+     * хотя до облака не доехали. Теперь важно, был ли обмен вообще: после
+     * него граница остаётся, включён он сейчас или нет. Не пользовавшийся
+     * облаком её не знает, и убирать можно всё положенное.
+     */
+    purgeBound(срок) {
+        const метка = sync.getLastSync();
+        return (sync.available || метка > 0) ? Math.min(срок, метка) : срок;
     },
 
     /**
