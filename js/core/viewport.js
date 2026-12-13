@@ -41,12 +41,30 @@ function apply() {
     const vv = window.visualViewport;
     if (!vv) return;
 
-    // Сколько нижней части окна перекрыто. Отрицательные значения даёт
-    // прокрутка резинкой на iOS — они не нужны.
     const covered = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    const inset = keyboardInset(window.innerHeight, vv.height, vv.offsetTop);
 
-    doc.style.setProperty('--keyboard-inset', `${Math.round(covered)}px`);
-    doc.classList.toggle('keyboard-open', covered > 120);
+    doc.style.setProperty('--keyboard-inset', `${inset}px`);
+    doc.classList.toggle('keyboard-open', covered > КЛАВИАТУРА_ОТ);
+}
+
+/** Ниже этого перекрытие — не клавиатура: ни одна не бывает ниже. */
+const КЛАВИАТУРА_ОТ = 120;
+
+/**
+ * На сколько точек клавиатура укорачивает каркас.
+ *
+ * Только настоящая клавиатура (Р-240). Раньше записывалось любое перекрытие,
+ * хоть пять точек, а на разблокировке окно и видимая область обновляются не
+ * одновременно: на миг между ними возникало расхождение, каркас укорачивался
+ * на него, нижнее меню подпрыгивало и тут же опускалось. Расхождение меньше
+ * порога клавиатурой быть не может, и подстраиваться под него незачем.
+ *
+ * Отрицательные значения даёт прокрутка резинкой на iOS — они не нужны.
+ */
+function keyboardInset(innerHeight, visibleHeight, offsetTop = 0) {
+    const covered = Math.max(0, innerHeight - visibleHeight - offsetTop);
+    return covered > КЛАВИАТУРА_ОТ ? Math.round(covered) : 0;
 }
 
 /**
@@ -74,6 +92,9 @@ function schedule() {
 }
 
 export const viewport = {
+
+    /** На сколько клавиатура укорачивает каркас; ниже порога — ноль (Р-240). */
+    keyboardInset,
 
     /** Вызывать до первой отрисовки: иначе меню встанет по неверной высоте. */
     init() {

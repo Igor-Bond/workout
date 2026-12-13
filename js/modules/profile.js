@@ -11,7 +11,7 @@ import { config, MODES, appleMobile } from '../config.js';
 import { install } from '../core/install.js';
 import { updater } from '../core/updater.js';
 import { fullscreen } from '../core/fullscreen.js';
-import { screenInfo } from '../core/screeninfo.js';
+import { screenInfo, windowLog } from '../core/screeninfo.js';
 import { voice } from '../core/voice.js';
 import { i18n, t } from '../core/i18n.js';
 import { format } from '../core/format.js';
@@ -892,6 +892,13 @@ actions.on('screen-info', async () => {
         `${t('Отступы полос')}: ${i.отступСверху} / ${i.отступСнизу}`,
         `${t('Масштаб')}: ${i.масштаб}`
     ].filter(Boolean);
+
+    // Что менялось с запуска: по этому видно, что прыгает при разблокировке
+    const часы = (at) => new Date(at).toLocaleTimeString(undefined, { hour12: false });
+    const перемены = windowLog().map((z) =>
+        `${часы(z.at)} ${z.событие} · ${пара(z.окно)} · ${t('видимая')} ${z.видимая ?? '—'} · ${t('клавиатура')} ${z.вставка} · ${t('верх')} ${z.сверху}`);
+
+    if (перемены.length) строки.push('', `${t('Перемены окна')}:`, ...перемены);
 
     await dialog.alert({ title: t('Сведения об экране'), text: строки.join('\n'), lines: true });
 });

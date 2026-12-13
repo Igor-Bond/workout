@@ -8,7 +8,7 @@
  */
 
 import { describe, it, equal, assert } from '../runner.js';
-import { screenInfo } from '../../js/core/screeninfo.js';
+import { screenInfo, watchWindow, windowLog } from '../../js/core/screeninfo.js';
 import { dialog } from '../../js/core/dialog.js';
 import { press } from '../helpers/dom.js';
 
@@ -123,5 +123,82 @@ describe('Окошко «Сведения об экране»', () => {
             root.querySelector('[data-value="true"]')?.click();
             await ждём;
         }
+    });
+});
+
+describe('Журнал перемен окна', () => {
+    /** Окно, которому можно «пошевелить» размер и видимость; документ настоящий лишь для замера отступов. */
+    function подвижное() {
+        const слушатели = new Map();
+        const цель = (имя) => ({
+            addEventListener: (e, h) => { слушатели.set(`${имя}:${e}`, h); },
+            removeEventListener: (e) => { слушатели.delete(`${имя}:${e}`); }
+        });
+        const doc = {
+            ...цель('doc'),
+            visibilityState: 'visible',
+            createElement: (t) => document.createElement(t),
+            body: document.body,
+            defaultView: window
+        };
+        const win = { ...цель('win'), document: doc, innerWidth: 360, innerHeight: 800, visualViewport: { ...цель('vv'), height: 800 } };
+        return { win, doc, слушатели, сработало: (ключ) => слушатели.get(ключ)?.() };
+    }
+
+    /** Время идёт: записи, пришедшие чаще паузы, считаются одной. */
+    async function пауза() { await new Promise((r) => setTimeout(r, 140)); }
+
+    it('записывает старт, перемену размера и уход приложения в фон', async () => {
+        const m = подвижное();
+        const стоп = watchWindow(m.win);
+
+        try {
+            equal(windowLog().map((z) => z.событие), ['start']);
+
+            m.win.innerHeight = 761;
+            m.сработало('win:resize');
+            await пауза();
+
+            m.doc.visibilityState = 'hidden';
+            m.сработало('doc:visibilitychange');
+
+            const журнал = windowLog();
+            equal(журнал.map((z) => z.событие), ['start', 'resize', 'hidden']);
+            equal(журнал[1].окно, [360, 761], 'виден размер окна в момент перемены');
+            equal(typeof журнал[1].сверху, 'number', 'и верхний отступ под вырез');
+            equal(журнал[1].видимая, 800, 'и высота видимой области: расхождение с окном видно сразу');
+            equal(журнал[1].вставка, 0, 'и на сколько приложение укоротило каркас');
+        } finally {
+            стоп();
+        }
+    });
+
+    it('серия событий подряд — одна запись, а память ограничена', async () => {
+        const m = подвижное();
+        const стоп = watchWindow(m.win);
+
+        try {
+            for (let i = 0; i < 5; i += 1) m.сработало('win:resize');
+            equal(windowLog().filter((z) => z.событие === 'resize').length, 1, 'пять подряд — одна');
+
+            for (let i = 0; i < 14; i += 1) {
+                await пауза();
+                m.сработало('win:resize');
+            }
+            assert(windowLog().length <= 10, 'старые записи вытесняются');
+        } finally {
+            стоп();
+        }
+    });
+
+    it('второй запуск ничего не удваивает, остановка стирает записи', () => {
+        const m = подвижное();
+        const стоп = watchWindow(m.win);
+
+        equal(watchWindow(подвижное().win), стоп, 'уже идёт — новая запись не нужна');
+
+        стоп();
+        equal(windowLog(), []);
+        equal(m.слушатели.size, 0, 'слушатели сняты');
     });
 });

@@ -474,3 +474,80 @@ describe('Выход с клавиатуры на компьютере', () => {
         }
     });
 });
+
+/*
+ * Окно приложения со своей строкой состояния (Р-240).
+ *
+ * Манифест просит `standalone`: строка состояния сверху на месте, и экран не
+ * перестраивается на разблокировке, когда полосы то прячутся, то появляются.
+ * Полный экран через браузер поверх такого окна по умолчанию не включается, но
+ * остаётся выбором человека — он нужен тем, кому полосы мешают.
+ */
+describe('Полный экран и окно приложения', () => {
+    /** Подменяет matchMedia: «да» отвечает только на названные запросы. */
+    function режимы(...да) {
+        const было = window.matchMedia;
+        window.matchMedia = (q) => ({
+            matches: да.includes(q), media: q, addEventListener() {}, removeEventListener() {}
+        });
+        return () => { window.matchMedia = было; };
+    }
+
+    /** Умолчание, а не выбор человека: сохранённое на время стирается. */
+    function безВыбора() {
+        const было = localStorage.getItem('wt_fullscreen');
+        localStorage.removeItem('wt_fullscreen');
+        return () => {
+            if (было === null) localStorage.removeItem('wt_fullscreen');
+            else localStorage.setItem('wt_fullscreen', было);
+        };
+    }
+
+    it('на телефоне в браузере по умолчанию включён, а в окне приложения нет', () => {
+        const вернуть = безВыбора();
+
+        try {
+            let снять = режимы('(pointer: coarse)', '(display-mode: browser)');
+            equal(config.get('fullscreen'), true, 'вкладка браузера: как раньше');
+            снять();
+
+            снять = режимы('(pointer: coarse)', '(display-mode: standalone)');
+            equal(config.get('fullscreen'), false, 'в окне со строкой состояния прятать её незачем');
+            снять();
+        } finally {
+            вернуть();
+        }
+    });
+
+    it('явный выбор человека сильнее умолчания', () => {
+        const вернуть = безВыбора();
+        const снять = режимы('(pointer: coarse)', '(display-mode: standalone)');
+
+        try {
+            config.set('fullscreen', true);
+            equal(config.get('fullscreen'), true, 'включил сам — значит, так и надо');
+        } finally {
+            снять();
+            вернуть();
+        }
+    });
+
+    it('полный экран, включённый самим приложением, не принимается за решение манифеста', async () => {
+        const s = stub();
+        const снять = режимы('(display-mode: fullscreen)');
+
+        try {
+            equal(fullscreen.byManifest, true, 'система открыла приложение во весь экран сама');
+
+            await fullscreen.enter();
+
+            // Браузер и теперь отвечает «fullscreen», но решил это уже не манифест
+            equal(fullscreen.byManifest, false,
+                'иначе пропали бы выключатель и кнопка выхода — ровно когда они нужны');
+        } finally {
+            await fullscreen.exit();
+            снять();
+            s.restore();
+        }
+    });
+});

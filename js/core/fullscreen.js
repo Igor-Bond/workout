@@ -144,8 +144,16 @@ export const fullscreen = {
      * остаётся Fullscreen API.
      */
     get byManifest() {
+        /*
+         * Полный экран, включённый самим приложением, браузер тоже называет
+         * режимом «fullscreen». Без второго условия, стоило войти через
+         * Fullscreen API, настройка объявляла себя «решённой манифестом»:
+         * выключатель и кнопка выхода пропадали ровно тогда, когда были
+         * нужны (Р-240).
+         */
         return typeof matchMedia === 'function'
-            && matchMedia('(display-mode: fullscreen)').matches;
+            && matchMedia('(display-mode: fullscreen)').matches
+            && !document.fullscreenElement;
     },
 
     /** Включён ли режим в настройках и доступен ли вообще. */
