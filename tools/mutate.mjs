@@ -54,7 +54,37 @@ const МУТАНТЫ = {
     M12b: ['js/services/sync.js', "where('syncedAt', '>', Timestamp.fromMillis(cursor))", "where('syncedAt', '>=', Timestamp.fromMillis(cursor))"],
 
     // Порог версии файла копии сдвинут: файл «из будущего» принимается
-    M13: ['js/services/backup.js', 'Number(parsed.format) > FORMAT', 'Number(parsed.format) > FORMAT + 1']
+    M13: ['js/services/backup.js', 'Number(parsed.format) > FORMAT', 'Number(parsed.format) > FORMAT + 1'],
+
+    // ----- Сервис-воркер: перехват запросов и стратегии (ПРО-04, Р-251) -----
+
+    // Воркер перехватывает и записи (POST и прочее), а не только чтения
+    M20: ['sw.js', "if (request.method !== 'GET') return;", 'if (false) return;'],
+
+    // Воркер перехватывает чужие домены: Firebase, шрифты
+    M21: ['sw.js', 'if (url.origin !== self.location.origin) return;', 'if (false) return;'],
+
+    // «Сначала сеть» кладёт в кэш и ответ с ошибкой
+    M22: ['sw.js', '\n        if (response && response.ok) cache.put(request, response.clone());\n        return response;\n    } catch {',
+        '\n        if (response) cache.put(request, response.clone());\n        return response;\n    } catch {'],
+
+    // «Сначала кэш» не смотрит в кэш
+    M23: ['sw.js', 'const cached = await cache.match(request);\n    if (cached) return cached;\n\n    const response = await fetch(request);',
+        'const cached = await cache.match(request);\n    if (false) return cached;\n\n    const response = await fetch(request);'],
+
+    // Запас считается целым, когда не хватает одного адреса
+    M24: ['sw.js', 'if (have >= PRECACHE_URLS.length) {', 'if (have >= PRECACHE_URLS.length - 1) {'],
+
+    // Файл скрипта или стиля при отказе сети подменяется страницей index.html
+    M25: ['sw.js', "if (url.pathname.includes('/js/') || url.pathname.endsWith('.css')) {\n        event.respondWith(networkFirst(request));",
+        "if (url.pathname.includes('/js/') || url.pathname.endsWith('.css')) {\n        event.respondWith(networkFirst(request, 'index.html'));"],
+
+    // Таймаут «сначала сети» растянут на два порядка: медленная сеть кэшу не уступает
+    M26: ['sw.js', "setTimeout(() => reject(new Error('timeout')), NETWORK_TIMEOUT))", "setTimeout(() => reject(new Error('timeout')), NETWORK_TIMEOUT * 100))"],
+
+    // «Сначала кэш» кладёт в кэш и ответ с ошибкой
+    M27: ['sw.js', '\n    if (response && response.ok) cache.put(request, response.clone());\n    return response;\n}',
+        '\n    if (response) cache.put(request, response.clone());\n    return response;\n}']
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);
