@@ -429,7 +429,6 @@ export const EN = {
     'Включить сейчас': 'Turn on now',
     'Выйти сейчас': 'Exit now',
     'в окне приложения': 'in the app window',
-    'Приложение открыто в окне: строка состояния сверху и системная панель снизу остаются. Полный экран здесь не включается: после разблокировки он перестраивал окно, и экран прыгал.': 'The app is open in a window: the status bar at the top and the system bar at the bottom stay. Full screen is not turned on here: after unlocking it rebuilt the window and the screen jumped.',
     'Выход выключает и саму настройку: пока она включена, режим возвращается от первого же касания.': 'Exiting also turns the setting off: while it is on, the mode comes back at the first tap.',
     'Браузер отказал': 'The browser refused',
     'Отдых и сигналы': 'Rest and sounds',

@@ -427,7 +427,6 @@ export const DE = {
     'Включить сейчас': 'Jetzt einschalten',
     'Выйти сейчас': 'Jetzt beenden',
     'в окне приложения': 'im App-Fenster',
-    'Приложение открыто в окне: строка состояния сверху и системная панель снизу остаются. Полный экран здесь не включается: после разблокировки он перестраивал окно, и экран прыгал.': 'Die App ist im Fenster geöffnet: Die Statusleiste oben und die Systemleiste unten bleiben. Der Vollbildmodus wird hier nicht eingeschaltet: Nach dem Entsperren baute er das Fenster um, und der Bildschirm sprang.',
     'Выход выключает и саму настройку: пока она включена, режим возвращается от первого же касания.': 'Das Beenden schaltet auch die Einstellung aus: Solange sie an ist, kehrt der Modus beim ersten Tippen zurück.',
     'Браузер отказал': 'Der Browser hat abgelehnt',
     'Отдых и сигналы': 'Pause und Signale',

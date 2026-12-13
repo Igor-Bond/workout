@@ -10,11 +10,11 @@
 import { describe, it, equal, assert } from '../runner.js';
 import { fullscreen } from '../../js/core/fullscreen.js';
 import { config } from '../../js/config.js';
-import { press } from '../helpers/dom.js';
+import { press, screen, text } from '../helpers/dom.js';
 
 // Действие «выйти сейчас» живёт в профиле; без импорта его некому
 // зарегистрировать, и нажатие ушло бы в пустоту
-import '../../js/modules/profile.js';
+import { profile } from '../../js/modules/profile.js';
 
 /** Подменяет то, чем пользуется модуль, и возвращает способ всё вернуть. */
 function stub({ supported = true, fails = false } = {}) {
@@ -604,6 +604,24 @@ describe('Полный экран в окне приложения на теле
             config.set('fullscreen', было);
             снять();
             s.restore();
+        }
+    });
+
+    /*
+     * Окно приложения профиль не объясняет: человек выбрал его сам, и
+     * абзац под строкой состояния был лишним (Р-244).
+     */
+    it('в окне профиль показывает режим одной строкой, без пояснений', async () => {
+        const снять = режимы('(pointer: coarse)', '(display-mode: standalone)');
+
+        try {
+            const вид = text(await screen(profile));
+
+            assert(вид.includes('в окне приложения'), 'строка состояния остаётся');
+            assert(!вид.includes('Приложение открыто в окне'), 'пояснения под ней нет');
+            assert(!вид.includes('Полноэкранный режим'), 'выключателя в окне нет');
+        } finally {
+            снять();
         }
     });
 
