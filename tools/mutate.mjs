@@ -239,7 +239,33 @@ const МУТАНТЫ = {
     // Двоичный поиск веса: граница «не позже» стала «строго раньше»
     M89: ['js/core/stats.js', 'if (sorted[середина].at > ts) до = середина;', 'if (sorted[середина].at >= ts) до = середина;'],
     // Двоичный поиск веса: до первого взвешивания ничего
-    M90: ['js/core/stats.js', 'return (от > 0 ? sorted[от - 1] : sorted[0]).weight;', 'return sorted[от - 1].weight;']
+    M90: ['js/core/stats.js', 'return (от > 0 ? sorted[от - 1] : sorted[0]).weight;', 'return sorted[от - 1].weight;'],
+
+    // Безопасность (П8, Р-259)
+    // Политика страницы: встроенные скрипты снова разрешены
+    M91: ['index.html', "script-src 'self' https://apis.google.com;", "script-src 'self' 'unsafe-inline' https://apis.google.com;"],
+    // Политика страницы: плагины снова разрешены
+    M92: ['index.html', "object-src 'none'", "object-src 'self'"],
+    // Политика страницы: отправка данных на любой адрес
+    M93: ['index.html', 'https://intervals.icu; frame-src', 'https://intervals.icu *; frame-src'],
+    // Политика страницы: нет умолчания
+    M94: ['index.html', "default-src 'self'; ", ''],
+    // Сторож: чужая рамка больше не прячет страницу
+    M95: ['boot-watch.js', 'document.documentElement.hidden = true;', ''],
+    // Сторож: проверка рамки вычеркнута
+    M96: ['boot-watch.js', 'if (window.top !== window.self) void window.top.location.href;', ';'],
+    // Правила: читать и удалять может любой вошедший
+    M97: ['docs/firestore.rules', 'match /users/{userId} {\n      allow read, delete: if owner() &&', 'match /users/{userId} {\n      allow read, delete: if request.auth != null &&'],
+    // Правила: владелец — любой вошедший
+    M98: ['docs/firestore.rules', "return request.auth != null && request.auth.uid == 'ВАШ_UID';", 'return request.auth != null;'],
+    // CI: действие снова закреплено тегом, а не хешем
+    M99: ['.github/workflows/tests.yml', 'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5', 'actions/setup-node@v5'],
+    // CI: права по умолчанию — запись
+    M100: ['.github/workflows/tests.yml', '\npermissions:\n  contents: read\n', '\npermissions:\n  contents: write\n'],
+    // Ловушки: отказ политики в журнал не идёт
+    M101: ['js/core/traps.js', "    target.addEventListener('securitypolicyviolation', onPolicy);\n", ''],
+    // Ловушки: после снятия отказ политики всё ещё пишется
+    M102: ['js/core/traps.js', "        target.removeEventListener('securitypolicyviolation', onPolicy);\n", '']
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

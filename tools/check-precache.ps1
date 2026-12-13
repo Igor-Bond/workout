@@ -40,7 +40,7 @@ $listed = [regex]::Matches($block.Groups[1].Value, "'([^']+)'") |
 # Firebase SDK намеренно вне списка: почти мегабайт, нужный только тем,
 # кто вошёл в учётную запись. Он кэшируется при первом обращении.
 $roots = @('js', 'css', 'assets')
-$extra = @('index.html', 'manifest.json', 'vendor/dexie.min.js')
+$extra = @('index.html', 'manifest.json', 'boot-watch.js', 'vendor/dexie.min.js')
 
 $actual = @()
 

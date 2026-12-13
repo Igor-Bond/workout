@@ -123,14 +123,33 @@ document.getElementById('run').onclick = () => {
 
     const промахи = строки.filter((s) => !s.ок);
 
-    document.getElementById('out').innerHTML = [
+    /*
+     * Вывод строится узлами с textContent, а не склейкой разметки (БЕЗ-05, Р-259):
+     * названия приходят из текста плана, который человек вставляет, и
+     * «<img onerror=…>» в названии упражнения стал бы кодом на странице.
+     */
+    const вывод = document.getElementById('out');
+    вывод.textContent = '';
+    const шапка = [
         `Дней в плане: ${дни.length}`,
         `Совпало: ${совпало} из ${дни.length}`,
         `Совпадает без сбоев с: ${подряд || 'не выровнялось'}`,
         `Промахов: ${промахи.length}`,
-        '',
-        ...строки.map((s) => (s.ок ? s.текст : `<span class="miss">${s.текст}</span>`))
-    ].join('\n');
+        ''
+    ];
+
+    вывод.append(шапка.join('\n') + '\n');
+
+    for (const s of строки) {
+        if (s.ок) {
+            вывод.append(s.текст + '\n');
+        } else {
+            const строка = document.createElement('span');
+            строка.className = 'miss';
+            строка.textContent = s.текст;
+            вывод.append(строка, '\n');
+        }
+    }
 };
 </script>
 </body>

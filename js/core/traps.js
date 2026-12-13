@@ -38,12 +38,24 @@ export function installTraps(target = window) {
     const onError = (e) => journal.add(e.error || e.message, 'страница');
     const onRejection = (e) => journal.add(e.reason, 'обещание');
 
+    /*
+     * Отказ политики безопасности страницы (Р-259). Запрещённый запрос не
+     * уходит молча, и без этой записи ошибка в списке разрешённых адресов
+     * проявилась бы только жалобой «обмен не идёт».
+     */
+    const onPolicy = (e) => journal.add(
+        `[CSP] политика страницы запретила: ${e.violatedDirective} — ${e.blockedURI || 'inline'}`,
+        'CSP'
+    );
+
     target.addEventListener('error', onError);
     target.addEventListener('unhandledrejection', onRejection);
+    target.addEventListener('securitypolicyviolation', onPolicy);
 
     return () => {
         target.removeEventListener('error', onError);
         target.removeEventListener('unhandledrejection', onRejection);
+        target.removeEventListener('securitypolicyviolation', onPolicy);
         actions.onError(null);
     };
 }

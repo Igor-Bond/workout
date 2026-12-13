@@ -105,6 +105,50 @@ describe('Ловушки упавшего', () => {
         }
     });
 
+    /*
+     * Политика безопасности страницы режет молча (Р-259): запрещённый запрос
+     * просто не уходит, а человек видит, что «обмен не идёт» или «вход не
+     * открылся». Единственный след — событие страницы, и если его никто не
+     * слушает, ошибка в списке разрешённых адресов находится только по
+     * жалобе. В журнале она видна: какая директива и какой адрес.
+     */
+    it('отказ политики страницы попадает в журнал', () => {
+        journal.clear();
+        const цель = new EventTarget();
+        const снять = installTraps(цель);
+
+        try {
+            const событие = new Event('securitypolicyviolation');
+            событие.violatedDirective = 'connect-src';
+            событие.blockedURI = 'https://sync.example.net/x';
+            цель.dispatchEvent(событие);
+
+            const записи = journal.list();
+
+            equal(записи.length, 1);
+            equal(записи[0].where, 'CSP');
+            assert(записи[0].message.includes('connect-src'), 'названа директива');
+            assert(записи[0].message.includes('https://sync.example.net/x'), 'назван запрещённый адрес');
+        } finally {
+            снять();
+            journal.clear();
+        }
+    });
+
+    it('после снятия ловушек отказ политики в журнал не идёт', () => {
+        journal.clear();
+        const цель = new EventTarget();
+
+        installTraps(цель)();
+
+        const событие = new Event('securitypolicyviolation');
+        событие.violatedDirective = 'script-src';
+        цель.dispatchEvent(событие);
+
+        equal(journal.list().length, 0);
+        journal.clear();
+    });
+
     it('необработанное обещание попадает в журнал', () => {
         journal.clear();
         const цель = new EventTarget();

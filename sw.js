@@ -19,7 +19,7 @@
  * иначе у пользователей останется старый кэш.
  */
 
-const APP_VERSION = 'v336';
+const APP_VERSION = 'v337';
 
 // По префиксу активация отличает свои прежние кэши от кэшей соседей по
 // адресу — см. там
@@ -33,6 +33,7 @@ const PRECACHE_URLS = [
     'index.html',
     'manifest.json',
     'css/style.css',
+    'boot-watch.js',
 
     'assets/icon-192.png',
     'assets/icon-512.png',

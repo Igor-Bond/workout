@@ -2,6 +2,26 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
+<!--
+    Политика безопасности страницы (БЕЗ-03, Р-259).
+
+    Что исполнять и куда слать данные. Внедрённый скрипт без неё унёс бы всё,
+    что видит страница, на любой адрес; с ней — только на перечисленные.
+    Первым в <head>: правило действует на всё, что разобрано после него.
+
+    script-src: свой код и apis.google.com (окно входа Google). Встроенных
+      скриптов нет, eval нет.
+    connect-src: свой источник; *.googleapis.com (Firestore, вход, Gemini);
+      authDomain проекта; intervals.icu (часы).
+    frame-src: страница входа Firebase и Google. Больше рамок нет.
+    style-src с unsafe-inline: стили задаются и атрибутом style у части
+      разметки. Скрипты это не открывает.
+    frame-ancestors из meta невозможен; от чужой рамки защищает boot-watch.js.
+
+    Меняя адреса приложения (новый сервис, другой проект Firebase), менять и
+    это: проверка tests/suites/security.test.js держит список поимённо.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com https://workout-tracker-456fc.firebaseapp.com https://intervals.icu; frame-src https://workout-tracker-456fc.firebaseapp.com https://accounts.google.com https://*.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#14110f">
 <meta name="description" content="Журнал тренировок: подходы, повторения, прогресс">
@@ -115,51 +135,13 @@
 </noscript>
 
 <!--
-    Сторож запуска (Р-95).
+    Сторож запуска (Р-95) и защита от чужой рамки (Р-259) — в boot-watch.js.
 
     Обычный скрипт, а не модуль, и стоит он до модуля: если модуль не
-    загрузился или упал на первой строке, этот всё равно выполнится. Иначе
-    человек видит «Загрузка…» вечно, а мы не узнаём ничего — «не открывается
-    в браузере» это всё, что доходит до разработчика.
-
-    Ничего не чинит: показывает, что случилось, и чем показать это тому, кто
-    сможет починить. Текст двуязычный — переводчик живёт в модулях, а их-то и
-    нет.
+    загрузился, этот всё равно выполнится. Встроенным он быть не может:
+    политика безопасности страницы (meta выше) встроенных скриптов не пускает.
 -->
-<script>
-(function () {
-    var беда = null;
-
-    window.addEventListener('error', function (e) {
-        беда = беда || (e.message + (e.filename ? ' — ' + e.filename + ':' + e.lineno : ''));
-    }, true);
-
-    window.addEventListener('unhandledrejection', function (e) {
-        беда = беда || ('' + ((e.reason && e.reason.message) || e.reason));
-    });
-
-    setTimeout(function () {
-        var место = document.querySelector('#screen .loading');
-        if (!место) return;
-
-        место.className = 'boot-failed';
-        место.textContent = '';
-
-        var строка = function (текст, тихо) {
-            var p = document.createElement('p');
-            p.textContent = текст;
-            if (тихо) p.className = 'boot-quiet';
-            место.appendChild(p);
-        };
-
-        строка('Приложение не запустилось. Попробуйте обновить страницу.');
-        строка('The app did not start. Try reloading the page.', true);
-
-        if (беда) строка(беда, true);
-        строка(navigator.userAgent, true);
-    }, 8000);
-})();
-</script>
+<script src="boot-watch.js"></script>
 
 <script type="module" src="js/main.js"></script>
 </body>

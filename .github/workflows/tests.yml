@@ -20,7 +20,19 @@
 # «Process completed with exit code 1» — без единого слова о том, что
 # сломалось. Сводка открыта всем и попадается на глаза первой.
 
+# Что здесь закреплено и почему (БЕЗ-05, Р-259). Действия подключены по полному
+# хешу коммита, а не по тегу: тег автор действия может передвинуть, и чужой код
+# побежал бы с правом писать в Pages. Тег остаётся в комментарии — по нему видно,
+# какая это версия. Обновлять — осознанное действие: взять новый хеш тега у
+# автора и вписать сюда. Права по умолчанию только на чтение; писать в Pages
+# может одно задание, deploy, и только оно.
+
 name: Проверки
+
+# Права по умолчанию — только чтение репозитория. Заданию, которому нужно
+# больше, это сказано в самом задании
+permissions:
+  contents: read
 
 on:
   push:
@@ -36,9 +48,9 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
 
@@ -71,7 +83,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
       # Забытый в PRECACHE_URLS файл ломает офлайн молча: в сети всё
       # работает, а без сети приложение не открывается — и узнаётся это в
@@ -107,19 +119,19 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
-      - uses: actions/configure-pages@v6
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
 
       - name: Собрать каталог для Pages
         run: |
           mkdir _site
           rsync -a --exclude='.git/' --exclude='_site/' ./ _site/
 
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: _site
 
       - name: Выложить
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

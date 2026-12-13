@@ -125,13 +125,13 @@
 
         <div class="row">
             <button class="primary" id="list">Показать модели</button>
-            <button id="from-app">Взять ключ из приложения</button>
             <button id="show">Показать ключ</button>
         </div>
 
         <p class="hint">
             Ключ отсюда уходит только в Google — тот же адрес, к которому обращается само приложение.
-            «Взять из приложения» читает его из той же базы, что и трекер: страница лежит по тому же адресу.
+            Ключ вводится руками и в базу приложения не заглядывает: трекер лежит на одном адресе с другими проектами,
+            и страница, читающая его базу, открывала бы ту же дверь любому соседу (БЕЗ-05, Р-259).
         </p>
 
         <div class="status" id="status"></div>
@@ -170,44 +170,6 @@ const status = (text, bad = false) => {
     $('status').textContent = text;
     $('status').className = bad ? 'status bad' : 'status';
 };
-
-/**
- * Ключ из базы приложения.
- *
- * Открываем без указания версии: с меньшей браузер полез бы обновлять схему,
- * а трогать чужую базу щуп не должен вовсе.
- */
-$('from-app').addEventListener('click', () => {
-    status('Читаю базу приложения…');
-
-    const request = indexedDB.open('WorkoutTrackerDB');
-
-    request.onerror = () => status('База приложения не открылась. Откройте трекер хотя бы раз.', true);
-
-    request.onsuccess = () => {
-        const db = request.result;
-
-        if (!db.objectStoreNames.contains('settings')) {
-            db.close();
-            return status('В базе нет настроек — приложение ещё не запускалось здесь.', true);
-        }
-
-        const tx = db.transaction('settings', 'readonly');
-        const get = tx.objectStore('settings').get('aiKey');
-
-        get.onsuccess = () => {
-            const value = get.result?.value || '';
-            db.close();
-
-            if (!value) return status('В приложении ключ не задан.', true);
-
-            $('key').value = value;
-            status('Ключ взят из приложения.');
-        };
-
-        get.onerror = () => { db.close(); status('Не удалось прочитать ключ.', true); };
-    };
-});
 
 $('show').addEventListener('click', () => {
     const field = $('key');
