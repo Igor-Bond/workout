@@ -81,9 +81,9 @@ jobs:
         run: ./tools/check-precache.ps1
 
   # Публикация. Идёт только из main и только когда оба задания выше зелёные.
-  # Вместе с выкладкой на Pages уезжает то же дерево, что лежало при ветке,
-  # без каталога .git: страница проверок (tests/index.html) читает .github,
-  # поэтому он остаётся, как и был.
+  # На Pages уезжает дерево проекта без .git. Скрытые файлы и каталоги (.github,
+  # .claude, .nojekyll) upload-pages-artifact отбрасывает сам, так что файла этого
+  # процесса на живом адресе нет, и tests/suites/workflow.test.js там не регистрируется.
   deploy:
     name: Публикация на Pages
     needs: [tests, precache]
