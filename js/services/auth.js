@@ -23,6 +23,9 @@ let firestoreInstance = null;
 let currentUser = null;
 let initialised = false;
 
+// Подъём, который уже идёт: обмен при запуске и профиль зовут init одновременно
+let поднимается = null;
+
 const listeners = new Set();
 
 function emit() {
@@ -39,6 +42,9 @@ export const auth = {
     get user() { return currentUser; },
     get isSignedIn() { return !!currentUser; },
 
+    /** Поднят ли SDK и известно ли, кто вошёл. До этого isSignedIn — не ответ. */
+    get ready() { return initialised; },
+
     /** Подписка на вход и выход. Возвращает функцию отписки. */
     onChange(callback) {
         listeners.add(callback);
@@ -49,9 +55,24 @@ export const auth = {
      * Загрузка SDK и восстановление сессии.
      *
      * Вызывается лениво: при первом входе, при первой синхронизации и при
-     * открытии профиля. Второй вызов ничего не делает.
+     * открытии профиля. Второй вызов ничего не делает, а одновременные
+     * ждут один и тот же подъём: SDK ходит наружу, и поднимать его дважды
+     * значит дважды ждать сеть.
      */
-    async init() {
+    init() {
+        if (initialised) return Promise.resolve(sdk);
+
+        if (!поднимается) {
+            поднимается = auth._init().catch((e) => {
+                поднимается = null;
+                throw e;
+            });
+        }
+
+        return поднимается;
+    },
+
+    async _init() {
         if (initialised) return sdk;
         if (!auth.isConfigured()) throw new Error('[Вход] Firebase не настроен: заполните js/firebase.config.js');
 

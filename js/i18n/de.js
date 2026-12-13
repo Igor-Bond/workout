@@ -454,6 +454,8 @@ export const DE = {
     'Последний обмен': 'Letzte Synchronisierung',
     'ещё не было': 'noch keine',
     'вход выполнен': 'angemeldet',
+    'проверяем вход…': 'Anmeldung wird geprüft…',
+    'вход не проверен: нет связи': 'Anmeldung nicht geprüft: keine Verbindung',
     'Синхронизировать': 'Jetzt synchronisieren',
     'Полный обмен заново': 'Vollständig neu synchronisieren',
     'Выйти': 'Abmelden',

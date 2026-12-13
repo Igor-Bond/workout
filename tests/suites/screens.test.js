@@ -46,6 +46,7 @@ import { survey } from '../../js/core/survey.js';
 import { dialog } from '../../js/core/dialog.js';
 import { actions } from '../../js/core/actions.js';
 import { sync } from '../../js/services/sync.js';
+import { auth } from '../../js/services/auth.js';
 import { restTimer, REST_KEY } from '../../js/core/timer.js';
 import { config } from '../../js/config.js';
 
@@ -8291,5 +8292,104 @@ describe('Выполнение: завершение тренировки', () =
                 убрать(o);
             }
         });
+    });
+});
+
+/**
+ * Профиль и меню не заставляют ждать (Р-255).
+ *
+ * Первое открытие профиля у того, у кого включён обмен, ждало подъёма Firebase,
+ * а он ходит наружу (apis.google.com, firebaseapp.com): на хорошей связи это
+ * секунда, на плохой экран держался, пока внешний запрос не сдастся, и в
+ * консоль падала ошибка загрузки. Заодно нажатый раздел меню подсвечивался
+ * только когда экран готов, и нажатие на «Статистику» выглядело мёртвым.
+ */
+describe('Профиль и меню не заставляют ждать', () => {
+
+    /** Облако включено, а подъём Firebase подменён заданным поведением. */
+    async function сПодъёмом(init, проход) {
+        const было = { init: auth.init, включён: config.get('syncEnabled') };
+
+        config.set('syncEnabled', true);
+        auth.init = init;
+
+        try {
+            return await проход();
+        } finally {
+            auth.init = было.init;
+            config.set('syncEnabled', было.включён);
+        }
+    }
+
+    it('профиль открывается, не дожидаясь подъёма Firebase', async () => {
+        await seed();
+
+        await сПодъёмом(() => пауза(300), async () => {
+            const начало = performance.now();
+            const разметка = String(await profile.render());
+            const ушло = performance.now() - начало;
+
+            assert(ушло < 200, `профиль ждал внешний подъём: ${Math.round(ушло)} мс при подъёме в 300`);
+            assert(разметка.includes('проверяем вход'), 'вместо входа сказано, что он проверяется');
+            assert(разметка.includes('Как пользоваться приложением'), 'остальной профиль на месте');
+
+            // Подъём дойдёт до конца в фоне; дальше тест его не трогает
+            await пауза(400);
+        });
+    });
+
+    it('сорвавшаяся проверка входа не рушит профиль и не повторяется сразу', async () => {
+        await seed();
+
+        let вызовов = 0;
+
+        await сПодъёмом(() => { вызовов++; return Promise.reject(new Error('нет связи')); }, async () => {
+            await profile.render();
+            await пауза(60);
+
+            const повторно = String(await profile.render());
+
+            equal(вызовов, 1, 'подъём не дёргается заново при каждой отрисовке');
+            assert(повторно.includes('вход не проверен: нет связи'), 'человеку сказано, что вход не проверен');
+            assert(!повторно.includes('Вход не выполнен'), 'и не сказано неправды, что он не выполнен');
+            assert(повторно.includes('Как пользоваться приложением'), 'остальной профиль на месте');
+        });
+    });
+
+    it('нажатый раздел меню подсвечивается сразу, а не когда экран готов', async () => {
+        const кнопки = ['stats', 'home'].map((nav) => {
+            const кнопка = document.createElement('button');
+            кнопка.dataset.nav = nav;
+            document.body.appendChild(кнопка);
+            return кнопка;
+        });
+
+        const было = stats.render;
+
+        stats.render = async (...args) => {
+            await пауза(500);
+            return было.apply(stats, args);
+        };
+
+        try {
+            location.hash = '#/home';
+            await app.render();
+
+            location.hash = '#/stats';
+            const идёт = app.render();
+
+            await пауза(80);
+
+            assert(кнопки[0].classList.contains('is-active'), 'статистика подсвечена, пока экран ещё готовится');
+            assert(!кнопки[1].classList.contains('is-active'), 'прежний раздел уже не подсвечен');
+            equal(кнопки[0].getAttribute('aria-current'), 'page');
+
+            await идёт;
+        } finally {
+            stats.render = было;
+            кнопки.forEach((кнопка) => кнопка.remove());
+            location.hash = '#/home';
+            await app.render();
+        }
     });
 });

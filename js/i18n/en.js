@@ -456,6 +456,8 @@ export const EN = {
     'Последний обмен': 'Last sync',
     'ещё не было': 'not yet',
     'вход выполнен': 'signed in',
+    'проверяем вход…': 'checking sign-in…',
+    'вход не проверен: нет связи': 'sign-in not checked: no connection',
     'Синхронизировать': 'Sync now',
     'Полный обмен заново': 'Full sync again',
     'Выйти': 'Sign out',
