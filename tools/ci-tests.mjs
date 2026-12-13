@@ -81,7 +81,7 @@ const browser = await chromium.launch();
  * сегодняшний день из семи, на карте нет тренировок. Страница проверок
  * поэтому открывается в Europe/Berlin — поясе владельца.
  */
-const context = await browser.newContext({ timezoneId: 'Europe/Berlin' });
+const context = await browser.newContext({ timezoneId: 'Europe/Berlin', locale: 'en-US' });
 const page = await context.newPage();
 // Что видела страница: исключения, ошибки консоли и обращения наружу (Р-249).
 // Судит их ci-verdict.mjs, здесь только собираются

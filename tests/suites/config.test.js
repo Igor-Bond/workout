@@ -14,6 +14,8 @@
 
 import { describe, it, equal, assert } from '../runner.js';
 import { config } from '../../js/config.js';
+import { PREFIX } from '../../js/core/prefix.js';
+import { i18n } from '../../js/core/i18n.js';
 
 /** Хранилище, которое запрещает всё, — как в браузере с блокировкой данных. */
 function запретить() {
@@ -115,9 +117,20 @@ describe('Настройки страницы проверок отделены 
         }
     });
 
+    /*
+     * Сброс настоящий, и он стирает всё своё — в том числе язык страницы проверок.
+     * Поэтому проверка возвращает на место и ключи, и сам язык: без этого следующие
+     * проверки уходили в язык браузера, а в CI он английский (локально русский, и
+     * провал был не виден, пока бегунок не закрепил локаль, Р-249).
+     */
     it('сброс не стирает живые настройки', () => {
         const живой = 'wt_syncEnabled';
         const было = localStorage.getItem(живой);
+
+        const свои = Object.keys(localStorage)
+            .filter((k) => k.startsWith(PREFIX))
+            .map((k) => [k, localStorage.getItem(k)]);
+        const язык = i18n.setting;
 
         localStorage.setItem(живой, 'true');
 
@@ -127,6 +140,9 @@ describe('Настройки страницы проверок отделены 
             equal(localStorage.getItem(живой), 'true', 'настройка настоящего приложения пережила сброс страницы проверок');
         } finally {
             if (было === null) localStorage.removeItem(живой); else localStorage.setItem(живой, было);
+
+            for (const [ключ, значение] of свои) localStorage.setItem(ключ, значение);
+            i18n.set(язык);
         }
     });
 });
