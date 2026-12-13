@@ -1008,7 +1008,8 @@ async function снятьСВесов() {
         const замеры = await scale.read({
             index: свой.index,
             code: свой.code,
-            onStatus: (шаг) => dialog.say(шаг)
+            // Статусы и ошибки весов — ключи перевода (ЛОК-02, Р-261): в en и de окно показывало русское
+            onStatus: (шаг, подстановки) => dialog.say(t(шаг, подстановки))
         });
 
         /*
@@ -1076,7 +1077,7 @@ async function снятьСВесов() {
             });
         }
 
-        await dialog.alert({ title: t('Весы не ответили'), text: e.message });
+        await dialog.alert({ title: t('Весы не ответили'), text: t(e.message) });
     }
 }
 

@@ -346,7 +346,7 @@ export const summary = {
 
         return ui.html`
             ${ui.title(t('Итоги тренировки'),
-                `${workout.type} · ${dates.formatDateTime(workout.startedAt)}`)}
+                `${t(workout.type)} · ${dates.formatDateTime(workout.startedAt)}`)}
 
             <!--
                 Тренировка записана ещё до того, как открылся этот экран, —

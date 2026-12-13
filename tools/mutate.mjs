@@ -295,7 +295,35 @@ const МУТАНТЫ = {
     // Текущая страница в списке не названа
     M115: ['js/modules/history.js', 'class="chip is-active" aria-current="page" data-action="nav" data-screen="history"', 'class="chip is-active" data-action="nav" data-screen="history"'],
     // Число на третьей ступени календаря снова белое
-    M116: ['css/style.css', '.cal-cell.is-l3 { background: var(--heat-3); color: var(--bg); }', '.cal-cell.is-l3 { background: var(--heat-3); color: #fff; }']
+    M116: ['css/style.css', '.cal-cell.is-l3 { background: var(--heat-3); color: var(--bg); }', '.cal-cell.is-l3 { background: var(--heat-3); color: #fff; }'],
+
+    // Язык и совместимость (П10, Р-261)
+    // Ключ поиска снова различает е и ё
+    M117: ['js/core/search.js', '        .replace(/ё/g, Е)\n', ''],
+    // Окно выбора ищет по-старому
+    M118: ['js/core/dialog.js', '&& (!query || searchKey(i.label).includes(query)));', '&& (!query || i.label.toLowerCase().includes(query)));'],
+    // История ищет по-старому
+    M119: ['js/modules/history.js', 'return searchKey(haystack).includes(query);', 'return haystack.toLowerCase().includes(query);'],
+    // Статус весов идёт в окно сырым
+    M120: ['js/modules/stats.js', 'dialog.say(t(шаг, подстановки))', 'dialog.say(шаг)'],
+    // Ошибка весов идёт в окно сырой
+    M121: ['js/modules/stats.js', 'text: t(e.message) }', 'text: e.message }'],
+    // Метка типа в истории — словом из записи
+    M122: ['js/modules/history.js', 'data-id="${workout.id}">${t(workout.type)}</span>', 'data-id="${workout.id}">${workout.type}</span>'],
+    // Заголовок итогов — словом из записи
+    M123: ['js/modules/summary.js', '`${t(workout.type)} · ', '`${workout.type} · '],
+    // Шкала графика по ru-RU при любом языке
+    M124: ['js/core/chart.js', '.toLocaleString(format.locale(), { minimumFractionDigits', ".toLocaleString('ru-RU', { minimumFractionDigits"],
+    // Имя графика по ru-RU при любом языке
+    M125: ['js/core/chart.js', '.toLocaleString(format.locale())\n    .replace', ".toLocaleString('ru-RU')\n    .replace"],
+    // Английский язык чисел — как русский
+    M126: ['js/core/format.js', "return i18n.lang === 'en' ? 'en-US' :", "return i18n.lang === 'en' ? 'ru-RU' :"],
+    // Сторож: ошибка без текста снова даёт «undefined»
+    M127: ['boot-watch.js', "(e.message || 'Неизвестная ошибка')", '(e.message)'],
+    // Сторож: не загрузившийся файл не называется
+    M128: ['boot-watch.js', "var цель = e.target && e.target !== window ? (e.target.src || e.target.href || '') : '';", "var цель = '';"],
+    // Сторож: обещание без причины снова даёт «undefined»
+    M129: ['boot-watch.js', " || 'Отклонено без причины'", '']
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

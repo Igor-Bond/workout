@@ -77,6 +77,9 @@ await import('./suites/entry.test.js');
 await import('./suites/exercise-menu.test.js');
 await import('./suites/numbers.test.js');
 await import('./suites/security.test.js');
+await import('./suites/search.test.js');
+await import('./suites/scale-text.test.js');
+await import('./suites/type-label.test.js');
 await import('./suites/e2e.test.js');
 
 /*

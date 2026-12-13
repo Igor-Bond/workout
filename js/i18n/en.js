@@ -578,6 +578,15 @@ export const EN = {
     'Весы не признали': 'The scale did not recognise you',
     'Номер места или код не подошли. Забыли их — нажмите «Снять с весов» ещё раз и введите заново. Весы показывают и то и другое в настройках пользователя.': 'The slot number or the code did not match. I have forgotten them — press "Read from scale" again and enter them anew. The scale shows both in its user settings.',
     'Весы не ответили': 'The scale did not answer',
+    'Подключаюсь…': 'Connecting…',
+    'Договариваюсь…': 'Negotiating…',
+    'Приехало взвешиваний: {n}…': 'Weigh-ins received: {n}…',
+    'Представляюсь весам…': 'Introducing myself to the scale…',
+    'Жду замеры. Если новых нет — встаньте на весы.': 'Waiting for readings. If there are no new ones, step on the scale.',
+    'Этот браузер не умеет разговаривать с устройствами.': 'This browser cannot talk to devices.',
+    'Не назван номер места в памяти весов.': 'The scale memory slot number is missing.',
+    'Весы не признали: номер места или код не тот.': 'The scale did not recognise you: the slot number or code is wrong.',
+    'Весы ничего не прислали. Новых взвешиваний у них нет, а свежее они отдают после того, как на них выбрано ваше место.': 'The scale sent nothing. It has no new weigh-ins, and it hands over fresh ones only after your slot is selected on it.',
     '{т} трен. / {п} подх.': '{т} workouts / {п} sets',
 
     // ================== ОТЗЫВ ==================

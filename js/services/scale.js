@@ -272,7 +272,7 @@ export const scale = {
 
             измерение.addEventListener('characteristicvaluechanged', (e) => {
                 веса.push(scale.parseWeight(e.target.value));
-                onStatus(`Приехало взвешиваний: ${веса.length}…`);
+                onStatus('Приехало взвешиваний: {n}…', { n: веса.length });
                 приехало();
             });
 

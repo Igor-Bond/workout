@@ -34,12 +34,21 @@
 
     var беда = null;
 
+    /*
+     * Причина называется всегда, и слова «undefined» на экране нет (СОВ-04).
+     * У скрипта, который не загрузился, событие `error` не несёт ни сообщения,
+     * ни имени файла — только `target` с адресом: он и называется.
+     */
     window.addEventListener('error', function (e) {
-        беда = беда || (e.message + (e.filename ? ' — ' + e.filename + ':' + e.lineno : ''));
+        var цель = e.target && e.target !== window ? (e.target.src || e.target.href || '') : '';
+
+        беда = беда || (цель
+            ? 'Не загрузился файл: ' + цель
+            : (e.message || 'Неизвестная ошибка') + (e.filename ? ' — ' + e.filename + ':' + e.lineno : ''));
     }, true);
 
     window.addEventListener('unhandledrejection', function (e) {
-        беда = беда || ('' + ((e.reason && e.reason.message) || e.reason));
+        беда = беда || String((e.reason && e.reason.message) || e.reason || 'Отклонено без причины');
     });
 
     setTimeout(function () {

@@ -29,7 +29,7 @@ const short = (label, max) => (label.length > max ? `${label.slice(0, max - 1)}�
 
 /** Округление для имени графика: десятые у мелких величин, целое у крупных. */
 const кратко = (v) => (Math.abs(v) >= 100 ? Math.round(v) : Math.round(v * 10) / 10)
-    .toLocaleString('ru-RU')
+    .toLocaleString(format.locale())
     .replace('-', '−');
 
 /**
@@ -412,7 +412,7 @@ export const chart = {
          * цифр читается переносом, а не знаком.
          */
         const число = (v) => (v === 0 ? '0' : v
-            .toLocaleString('ru-RU', { minimumFractionDigits: знаков, maximumFractionDigits: знаков })
+            .toLocaleString(format.locale(), { minimumFractionDigits: знаков, maximumFractionDigits: знаков })
             .replace('-', '−'));
 
         const шкалаПодписи = scale && шкала ? [шкала.верх, шкала.низ].map((v, i) => ui.raw(`

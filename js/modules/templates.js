@@ -30,7 +30,7 @@ function card(template, names) {
                 <div>
                     <div class="tpl-name">${template.name}</div>
                     <div class="tpl-meta">
-                        ${template.type} · ${format.count(template.items.length, format.WORDS.exercise)}
+                        ${t(template.type)} · ${format.count(template.items.length, format.WORDS.exercise)}
                         · ${format.count(totalSets, format.WORDS.set)}
                     </div>
                 </div>

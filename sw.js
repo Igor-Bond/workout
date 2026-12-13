@@ -19,7 +19,7 @@
  * иначе у пользователей останется старый кэш.
  */
 
-const APP_VERSION = 'v338';
+const APP_VERSION = 'v339';
 
 // По префиксу активация отличает свои прежние кэши от кэшей соседей по
 // адресу — см. там
@@ -63,6 +63,7 @@ const PRECACHE_URLS = [
     'js/core/merge.js',
     'js/core/pace.js',
     'js/core/plausible.js',
+    'js/core/search.js',
     'js/core/num.js',
     'js/core/photo.js',
     'js/core/engine.js',

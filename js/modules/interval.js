@@ -182,7 +182,7 @@ function head({ workout, phases, run }, state) {
     return ui.html`
         <div class="iv-head">
             <div>
-                <h1>${workout.type}</h1>
+                <h1>${t(workout.type)}</h1>
                 <div class="iv-meta">
                     ${format.count(работа, format.WORDS.set)} · ${t('всего {время}', { время: format.seconds(total) })}
                 </div>

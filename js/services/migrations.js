@@ -6,6 +6,8 @@
  * рискуя настоящей историей. Записывает результат в базу сервис db.js.
  */
 
+import { searchKey } from '../core/search.js';
+
 /** Ключ, под которым версия 1 хранила историю в localStorage. */
 export const V1_KEY = 'workout_history_v2';
 
@@ -189,11 +191,8 @@ export const migrations = {
      * запись, иначе история упражнения рассыпается на несколько (§5).
      */
     normalizeName(name) {
-        return String(name || '')
-            .trim()
-            .toLowerCase()
-            .replace(/ё/g, 'е')
-            .replace(/\s+/g, ' ');
+        // Тот же ключ, которым ищут окно выбора и история (ЛОК-01, Р-261)
+        return searchKey(name);
     },
 
     /**

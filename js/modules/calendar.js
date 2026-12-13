@@ -151,7 +151,7 @@ export const calendar = {
                             <button class="history-item" data-action="nav-summary" data-id="${entry.workout.id}">
                                 <span class="h-date">
                                     <span>${dates.formatTime(entry.workout.startedAt)}</span>
-                                    <span class="h-badge">${entry.workout.type}</span>
+                                    <span class="h-badge">${t(entry.workout.type)}</span>
                                 </span>
                                 <span class="h-name">${entry.exerciseIds.map((id) => names[id] || '').filter(Boolean).join(', ')}</span>
                                 <span class="h-stats">

@@ -8,6 +8,7 @@
 
 import { ui } from './ui.js';
 import { t } from './i18n.js';
+import { searchKey } from './search.js';
 
 let root = null;
 let closeCurrent = null;
@@ -473,11 +474,12 @@ export const dialog = {
             let group = '';
 
             const refresh = () => {
-                const query = search.value.trim().toLowerCase();
+                // Один ключ с справочником и историей: «жим лежа» находит «Жим лёжа» (ЛОК-01, Р-261)
+                const query = searchKey(search.value);
 
                 const matched = items.filter((i) =>
                     (!group || i.group === group)
-                    && (!query || i.label.toLowerCase().includes(query)));
+                    && (!query || searchKey(i.label).includes(query)));
 
                 list.innerHTML = matched.length
                     ? String(ui.html`${matched.map(option)}`)

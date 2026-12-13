@@ -12,6 +12,7 @@ import { dbService } from '../services/db.js';
 import { format } from '../core/format.js';
 import { dates } from '../core/dates.js';
 import { t } from '../core/i18n.js';
+import { searchKey } from '../core/search.js';
 import { stats as calc } from '../core/stats.js';
 import { estimate } from '../core/estimate.js';
 import { WORKOUT_TYPES } from './plan.js';
@@ -57,7 +58,7 @@ function item(entry, names) {
                     обработчик берёт ближайший data-action, поэтому нажатие на
                     него не открывает карточку.
                 -->
-                <span class="h-badge" data-action="hist-retype" data-id="${workout.id}">${workout.type}</span>
+                <span class="h-badge" data-action="hist-retype" data-id="${workout.id}">${t(workout.type)}</span>
             </span>
             <span class="h-name">${exercises || t('Без упражнений')}</span>
             <!--
@@ -81,7 +82,8 @@ function item(entry, names) {
 
 /** Отбор в памяти: история личная, тысяч записей в ней не бывает. */
 function apply(entries, names) {
-    const query = filter.query.trim().toLowerCase();
+    // Тот же ключ, что в справочнике и окне выбора: «легкая» находит «Лёгкая» (ЛОК-01, Р-261)
+    const query = searchKey(filter.query);
 
     return entries.filter((entry) => {
         if (filter.type !== 'all' && entry.workout.type !== filter.type) return false;
@@ -93,9 +95,9 @@ function apply(entries, names) {
             entry.workout.type,
             entry.workout.note || '',
             ...entry.exerciseIds.map((id) => names[id] || '')
-        ].join(' ').toLowerCase();
+        ].join(' ');
 
-        return haystack.includes(query);
+        return searchKey(haystack).includes(query);
     });
 }
 
@@ -131,7 +133,7 @@ export const history = {
 
         const typeChips = ['all', ...types].map((type) => ui.html`
             <button class="chip ${filter.type === type ? 'is-active' : ''}" aria-pressed="${filter.type === type ? 'true' : 'false'}"
-                    data-action="hist-type" data-type="${type}">${type === 'all' ? t('Все') : type}</button>
+                    data-action="hist-type" data-type="${type}">${type === 'all' ? t('Все') : t(type)}</button>
         `);
 
         return ui.html`

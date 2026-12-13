@@ -97,7 +97,7 @@ async function activeBlock() {
             <div class="section-title">${t('Незавершённая тренировка')}</div>
 
             <div class="card">
-                <div class="active-type">${workout.type}</div>
+                <div class="active-type">${t(workout.type)}</div>
                 <div class="active-meta">
                     ${t('начата {день} в {время}', { день: dates.formatDayLabel(workout.startedAt, Date.now(), { lower: true }), время: dates.formatTime(workout.startedAt) })}
                     · ${t('подходов: {done} из {planned}', { done: totals.done, planned: totals.planned })}
@@ -709,7 +709,7 @@ function startBlock(last, templates, suggestion, names, due, frequent, очер�
                     <span class="rep-label">${активен ? t('Если хочется добавить — собрать') : t('На очереди — начать')}</span>
                     <span class="rep-names">${compositionName(первое, names, templates)}</span>
                     <span class="rep-meta">
-                        ${первое.запись.workout.type}
+                        ${t(первое.запись.workout.type)}
                         · ${давность(первое)}
                         · ${format.count(первое.запись.sets, format.WORDS.set)}
                     </span>
@@ -731,7 +731,7 @@ function startBlock(last, templates, suggestion, names, due, frequent, очер�
                     <span class="rep-label">${t('Повторить прошлую')}</span>
                     <span class="rep-names">${exerciseLine(last, names)}</span>
                     <span class="rep-meta">
-                        ${last.workout.type}
+                        ${t(last.workout.type)}
                         · ${dates.formatDayLabel(last.workout.startedAt, Date.now(), { lower: true })}
                         · ${format.count(last.sets, format.WORDS.set)}
                     </span>

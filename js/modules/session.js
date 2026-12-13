@@ -1491,7 +1491,7 @@ export const session = {
         return ui.html`
             <div class="sess-head">
                 <div>
-                    <div class="sess-type">${workout.type}</div>
+                    <div class="sess-type">${t(workout.type)}</div>
                     <div class="sess-meta">
                         <strong id="sess-elapsed">${format.duration(Date.now() - workout.startedAt)}</strong>
                         · ${t('подходов: {done} из {planned}', { done: totals.done, planned: totals.planned })}
