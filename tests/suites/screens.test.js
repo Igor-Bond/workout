@@ -1256,6 +1256,56 @@ describe('Выполнение: два нажатия подряд', () => {
         }
     });
 
+    /*
+     * Второе касание, пришедшее уже после записи (ЭР-05, Р-245).
+     *
+     * Засов Р-112 держит только саму запись. Палец мокрый, кнопка крупная, а
+     * после записи поля остаются заполненными тем же числом: второе касание,
+     * пришедшее через четверть секунды, писало второй такой же подход. Между
+     * двумя настоящими подходами проходит отдых, и секунды между ними не бывает.
+     */
+    it('касание сразу после записи второй подход не пишет', async () => {
+        const ex = await seed({ name: 'Отжимания', kind: 'reps' });
+
+        const w = await dbService.createWorkout({ type: 'Силовая' });
+        await dbService.addSet({
+            workoutId: w.id, exerciseId: ex.id, order: 0, setNumber: 1,
+            reps: 10, performedAt: Date.now()
+        });
+
+        const host = document.getElementById('screen');
+        const было = host.innerHTML;
+
+        host.innerHTML = await session.render();
+
+        try {
+            const поле = () => document.getElementById('f-reps');
+            assert(поле(), 'поле повторений на экране есть');
+            поле().value = '12';
+
+            await press('sess-done');
+            await пауза(300);
+            equal((await dbService.listSets(w.id)).length, 2, 'первое касание записало подход');
+
+            // Экран после записи перерисован приложением; поле снова заполняем тем же
+            host.innerHTML = await session.render();
+            assert(поле(), 'поле после записи на месте');
+            поле().value = '12';
+
+            await press('sess-done');
+            await пауза(300);
+            equal((await dbService.listSets(w.id)).length, 2, 'касание сразу после записи ничего не добавило');
+
+            // Настоящий следующий подход — после отдыха — проходит
+            await пауза(1300);
+            await press('sess-done');
+            await пауза(300);
+            equal((await dbService.listSets(w.id)).length, 3, 'через секунду касание снова пишет');
+        } finally {
+            host.innerHTML = было;
+        }
+    });
+
 });
 
 /**
@@ -4244,6 +4294,50 @@ describe('Экран: заглушка при переходе', () => {
 
         equal(await переход('#/history', 400), true,
             'иначе долгий переход выглядит зависанием');
+    });
+
+    /*
+     * Медленный экран не перекрывает следующий (КОД-05, Р-245).
+     *
+     * Нажал «Статистика», не дождавшись, нажал «Профиль»: прежде отрисовка
+     * статистики заканчивалась позже и ложилась поверх профиля. В адресе и в
+     * заголовке профиль, на странице статистика или «Загрузка…».
+     */
+    it('медленный экран не ложится поверх того, на который перешли следом', async () => {
+        await seed();
+        location.hash = '#/home';
+        await app.render();
+
+        const было = stats.render;
+        const host = document.getElementById('screen');
+        let медленная = '';
+
+        stats.render = async (...args) => {
+            await new Promise((r) => setTimeout(r, 700));
+            медленная = await было.apply(stats, args);
+            return медленная;
+        };
+
+        try {
+            location.hash = '#/stats';
+            const первая = app.render();
+            await new Promise((r) => setTimeout(r, 100));
+
+            location.hash = '#/profile';
+            await app.render();
+            await первая;
+            // Заглушка первого перехода срабатывает на 400-й миллисекунде
+            await new Promise((r) => setTimeout(r, 900));
+
+            equal(app.route.name, 'profile', 'текущий экран — тот, на который перешли последним');
+            assert(document.title.includes('Профиль'), 'заголовок профиля, а не статистики');
+            assert(!host.querySelector('.loading'), 'заглушка прерванного перехода не торчит');
+            assert(медленная && host.innerHTML !== медленная, 'разметка статистики поверх профиля не легла');
+        } finally {
+            stats.render = было;
+            location.hash = '#/home';
+            await app.render();
+        }
     });
 });
 
