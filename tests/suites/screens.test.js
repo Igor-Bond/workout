@@ -8018,3 +8018,100 @@ describe('Довес резинки при своей доле', () => {
         }
     });
 });
+
+/*
+ * Очередь начинает тренировку сразу (ЭР-01, Р-252).
+ *
+ * Карточка «На очереди — собрать» вела на сборку, где надо было найти и нажать
+ * вторую кнопку, а рамка на главном значит «нажатие начнёт тренировку» (Р-123).
+ * Человек, у которого очередь и так всё сказала, делал два лишних шага перед
+ * первым подходом. Теперь карточка начинает, а сборка осталась второй ссылкой.
+ * При действующем плане очередь — добавка сверх него, и вслепую она не стартует.
+ */
+describe('Очередь начинает тренировку сразу', () => {
+
+    const DAY = 86400000;
+
+    /** Три повтора состава: пока их меньше трёх, очереди не из чего строиться. */
+    async function очередь() {
+        const ex = await seed({ name: 'Bench', kind: 'weight' });
+        const now = Date.now();
+
+        for (const d of [21, 14, 7]) await workout(ex, [[10, 60]], { at: now - d * DAY });
+
+        return ex;
+    }
+
+    it('карточка «На очереди» начинает тренировку, а сборка — второй ссылкой', async () => {
+        await очередь();
+
+        const view = await screen(home);
+        const карточка = view.querySelector('.repeat-card.is-queue');
+
+        assert(карточка, 'очередь на главном есть');
+        equal(карточка.dataset.action, 'home-queue-start', 'нажатие начинает тренировку');
+        assert(карточка.classList.contains('is-now'), 'и выглядит как карточка, которая начинает (Р-123)');
+        assert(text(карточка).includes('На очереди — начать'), text(карточка));
+
+        const изменить = view.querySelector('.repeat-edit');
+
+        assert(изменить, 'сборка осталась — второй ссылкой под карточкой');
+        equal(изменить.dataset.action, 'home-like');
+        equal(изменить.dataset.id, карточка.dataset.id, 'и с той же тренировки');
+        assert(text(изменить).includes('Изменить состав'), text(изменить));
+    });
+
+    it('нажатие заводит тренировку с тем же составом и уходит на выполнение', async () => {
+        const ex = await очередь();
+        const карточка = (await screen(home)).querySelector('.repeat-card.is-queue');
+        const ушли = location.hash;
+
+        try {
+            await press('home-queue-start', { ...карточка.dataset });
+
+            const начатая = await dbService.getActiveWorkout();
+
+            assert(начатая, 'тренировка начата, а не просто открыта сборка');
+            equal(начатая.plan.map((p) => p.exerciseId), [ex.id], 'состав — тот же, что у очереди');
+            assert(location.hash.includes('session'), `ушли на выполнение: ${location.hash}`);
+
+            await dbService.finishWorkout(начатая.id);
+        } finally {
+            location.hash = ушли;
+        }
+    });
+
+    it('нечего начинать — открывается сборка, а не пустая тренировка', async () => {
+        await очередь();
+        const ушли = location.hash;
+
+        try {
+            await press('home-queue-start', { id: 'нет-такой-тренировки' });
+
+            assert(!(await dbService.getActiveWorkout()), 'пустую тренировку заводить нельзя');
+            assert(location.hash.includes('plan'), `открылась сборка: ${location.hash}`);
+        } finally {
+            location.hash = ушли;
+        }
+    });
+
+    it('при действующем плане карточка добавки по-прежнему ведёт на сборку', async () => {
+        const now = Date.now();
+        const bench = await seed({ name: 'Bench', kind: 'weight' });
+        const squat = await dbService.createExercise({ name: 'Squat', kind: 'weight' });
+
+        for (const d of [21, 14, 7]) await workout(bench, [[10, 60]], { at: now - d * DAY });
+        await workout(squat, [[8, 80]], { at: now });
+
+        await положитьПлан(now - 3 * DAY, [[now, 'Squat 5 × 8'], [now + 2 * DAY, 'Deadlift 6 × 10']]);
+
+        const view = await screen(home);
+        const карточка = view.querySelector('.repeat-card.is-queue');
+
+        assert(карточка && text(карточка).includes('Если хочется добавить'), 'добавка сверх плана на месте');
+        equal(карточка.dataset.action, 'home-like', 'сверх плана ничего не начинается нажатием вслепую');
+        assert(!view.querySelector('.repeat-edit'), 'второй ссылки нет: сборка и так одна');
+
+        await dbService.setSetting('plan', null);
+    });
+});

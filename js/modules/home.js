@@ -37,6 +37,7 @@ import { format } from '../core/format.js';
 import { dates } from '../core/dates.js';
 import { t } from '../core/i18n.js';
 import { app } from '../app.js';
+import { plan as planScreen } from './plan.js';
 import { plan as planCore } from '../core/plan.js';
 import { currentPlan, PLAN_KEY } from './planner.js';
 import { athlete } from '../core/athlete.js';
@@ -690,8 +691,22 @@ function startBlock(last, templates, suggestion, names, due, frequent, очер�
                     сверх плана. Так и надо сказать, иначе человек читает
                     карточку как задание и не понимает, откуда оно взялось.
                 -->
-                <button class="repeat-card is-queue" data-action="home-like" data-id="${первое.workoutId}">
-                    <span class="rep-label">${активен ? t('Если хочется добавить — собрать') : t('На очереди — собрать')}</span>
+                <!--
+                    Очередь начинает тренировку сразу (ЭР-01, Р-252).
+
+                    Карточка вела на сборку, где надо было найти и нажать вторую
+                    кнопку, а рамка на главном значит «нажатие начнёт
+                    тренировку» (Р-123). Человек, у которого очередь всё сказала,
+                    делал два лишних шага перед первым подходом. Теперь она
+                    начинает, а сборка осталась ссылкой под ней.
+
+                    При действующем плане очередь — добавка сверх него, и вслепую
+                    она не стартует: там по-прежнему сборка, а подпись говорит
+                    «если хочется добавить».
+                -->
+                <button class="repeat-card is-queue ${активен ? '' : 'is-now'}"
+                        data-action="${активен ? 'home-like' : 'home-queue-start'}" data-id="${первое.workoutId}">
+                    <span class="rep-label">${активен ? t('Если хочется добавить — собрать') : t('На очереди — начать')}</span>
                     <span class="rep-names">${compositionName(первое, names, templates)}</span>
                     <span class="rep-meta">
                         ${первое.запись.workout.type}
@@ -699,6 +714,11 @@ function startBlock(last, templates, suggestion, names, due, frequent, очер�
                         · ${format.count(первое.запись.sets, format.WORDS.set)}
                     </span>
                 </button>
+
+                <!-- Сборка осталась, но второй ссылкой: первой стала тренировка (Р-252) -->
+                ${активен ? '' : ui.html`
+                    <button class="chip repeat-edit" data-action="home-like" data-id="${первое.workoutId}">${t('Изменить состав')}</button>
+                `}
             ` : last && !активен ? ui.html`
                 <!--
                     Повтор прошлой при действующем плане не предлагается
@@ -1341,6 +1361,20 @@ actions.on('home-template', (el) => app.go('plan', 'from', el.dataset.id));
  * названная плашкой: состав и веса берутся из неё.
  */
 actions.on('home-like', (el) => app.go('plan', 'repeat', el.dataset.id));
+
+/**
+ * Начать тренировку из очереди сразу (ЭР-01, Р-252).
+ *
+ * Путь старта общий с кнопкой «Начать тренировку» на экране сборки: окно про
+ * незавершённую тренировку, паузы и порядок дня не пишутся второй раз.
+ * Начинать нечего (тренировки с таким номером нет или в ней ни одного
+ * подхода) — открывается сборка: пустая тренировка хуже лишнего экрана.
+ */
+actions.on('home-queue-start', async (el) => {
+    const началась = await planScreen.startFrom(['repeat', el.dataset.id]);
+
+    if (!началась) app.go('plan', 'repeat', el.dataset.id);
+});
 
 /**
  * Начать то, что сегодня по плану (§56).
