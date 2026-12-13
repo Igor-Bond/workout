@@ -21,7 +21,7 @@ function ensureRoot() {
  * Общий каркас. onResolve вызывается со значением, выбранным пользователем;
  * закрытие по фону, крестику или Esc даёт значение по умолчанию.
  */
-function open(innerHtml, defaultValue, { collect = null, setup = null } = {}) {
+function open(innerHtml, defaultValue, { collect = null, setup = null, focusField = false } = {}) {
     return new Promise((resolve) => {
         const host = ensureRoot();
 
@@ -179,6 +179,30 @@ function open(innerHtml, defaultValue, { collect = null, setup = null } = {}) {
          * затемнением. Тогда берём первое доступное внутри окна (Р-113).
          */
         (backdrop.querySelector('[data-primary]') || доступные()[0])?.focus();
+
+        /*
+         * Окно ввода встаёт на первое поле, а не на «Сохранить» (ЭР-07, Р-246).
+         *
+         * Фокус на кнопке заставлял сперва коснуться поля, потом выделить в нём
+         * старое число, и только тогда набирать новое: на телефоне это три
+         * касания ради одной цифры. Теперь число уже выделено, и набранное его
+         * заменяет; фокус на поле заодно открывает клавиатуру.
+         *
+         * Только у окон с полями: у остальных кнопка по-прежнему главная, и
+         * пробел закрывает окно, как раньше. Заметка — поле многострочное, там
+         * выделять нечего, встаём в конец.
+         */
+        if (focusField) {
+            const поле = [...backdrop.querySelectorAll('input[type="number"], input[type="text"], textarea')]
+                .find((el) => !el.disabled && el.offsetParent !== null);
+
+            if (поле) {
+                поле.focus();
+
+                if (поле.tagName === 'TEXTAREA') поле.setSelectionRange(поле.value.length, поле.value.length);
+                else поле.select();
+            }
+        }
 
         // Диалогам с живым поведением — поиском, проверкой на лету — нужен
         // доступ к своим узлам и возможность закрыться самим
@@ -415,7 +439,7 @@ export const dialog = {
                     <button class="btn btn-accent" data-value="ok" data-submit data-primary>${confirmText}</button>
                 </div>
             </div>
-        `, null, { collect });
+        `, null, { collect, focusField: true });
     },
 
     /**

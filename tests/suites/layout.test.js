@@ -21,6 +21,7 @@ import { наТелефоне, самопроверка, опустить, до�
 import { seed, workout } from '../helpers/dom.js';
 import { dbService } from '../../js/services/db.js';
 import { config } from '../../js/config.js';
+import { restTimer } from '../../js/core/timer.js';
 import { ICU_STEPS_GOAL, ICU_ACTS, ICU_DATA, ICU_KEY, ICU_ATHLETE } from '../../js/services/icu.js';
 
 import { home } from '../../js/modules/home.js';
@@ -224,6 +225,43 @@ describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
         });
 
         await проверить(session);
+    });
+
+    /*
+     * Отсчёт отдыха — самое крупное на экране между подходами (ОФ-02, Р-246).
+     *
+     * Он стоял мельче всего остального: восемнадцать точек против сорока четырёх
+     * у числа повторений, а смотрят на него с вытянутой руки, пять–десять минут
+     * подряд. Крупнее нельзя вернуться к трём рядам и уехать под нижнее меню
+     * (Р-130), поэтому заодно держится потолок высоты полосы.
+     */
+    it('отсчёт отдыха крупный, а полоса не распухает', async () => {
+        const e = await seed({ name: ДЛИННОЕ_ИМЯ });
+
+        await dbService.createWorkout({
+            type: 'Силовая',
+            plan: [{ exerciseId: e.id, plannedSets: 3, targetReps: 12, weight: 14, skipped: false }]
+        });
+
+        restTimer.start(90, e.id);
+
+        try {
+            const { лишку, торчат } = await наТелефоне(await session.render());
+            const док = await докРамы();
+            const число = док.getElementById('rest-remaining');
+            const полоса = док.querySelector('.rest-bar');
+
+            assert(число && полоса, 'полоса отдыха на экране есть');
+
+            const кегль = parseFloat(док.defaultView.getComputedStyle(число).fontSize);
+            const высота = полоса.getBoundingClientRect().height;
+
+            assert(кегль >= 36, `отсчёт набран ${кегль} точек: мельче числа повторений в сорок четыре, а смотрят на него чаще всего`);
+            assert(высота <= 150, `полоса высотой ${Math.round(высота)} точек уедет под нижнее меню (Р-130)`);
+            assert(лишку === 0, `шире экрана на ${лишку} точек: ${торчат.join('; ')}`);
+        } finally {
+            restTimer.stop();
+        }
     });
 
     it('интервальная программа с длинными названиями', async () => {

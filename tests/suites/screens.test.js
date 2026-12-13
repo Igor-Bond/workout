@@ -1519,6 +1519,52 @@ describe('Диалог: фокус', () => {
         assert(вернулся, 'иначе фокус падает на тело документа и клавиши перестают прокручивать');
     });
 
+    /*
+     * Окно ввода встаёт на первое поле и выделяет в нём число (ЭР-07, Р-246).
+     *
+     * Фокус шёл на «Сохранить», и чтобы поправить вес, надо было сперва коснуться
+     * поля, потом выделить старое число. Теперь старое значение выделено, и
+     * набранное его заменяет; на телефоне фокус на поле открывает клавиатуру.
+     */
+    it('окно ввода встаёт на первое поле и выделяет число', async () => {
+        const выделено = [];
+        const была = HTMLInputElement.prototype.select;
+        HTMLInputElement.prototype.select = function () { выделено.push(this); return была.call(this); };
+
+        const обещание = dialog.form({
+            title: 'Проба',
+            fields: [
+                { name: 'вес', label: 'Вес', type: 'number', value: 62.5 },
+                { name: 'заметка', label: 'Заметка', type: 'text', value: '' }
+            ]
+        });
+
+        try {
+            await new Promise((r) => setTimeout(r, 50));
+
+            const поле = document.getElementById('dlg-вес');
+            assert(поле, 'поле веса в окне есть');
+            equal(document.activeElement, поле, 'фокус на первом поле, а не на «Сохранить»');
+            assert(выделено.includes(поле), 'число в поле выделено: набранное его заменит');
+        } finally {
+            HTMLInputElement.prototype.select = была;
+            document.querySelector('.dialog-backdrop [data-value=""]')?.click();
+            await обещание;
+        }
+    });
+
+    it('в окне без полей фокус по-прежнему на главной кнопке', async () => {
+        const обещание = dialog.alert({ title: 'Проба', text: 'Текст' });
+        await new Promise((r) => setTimeout(r, 50));
+
+        const на = document.activeElement?.hasAttribute('data-primary');
+
+        document.querySelector('.dialog-backdrop button')?.click();
+        await обещание;
+
+        assert(на, 'пробел закрывает окно с сообщением, как и раньше');
+    });
+
 });
 
 
