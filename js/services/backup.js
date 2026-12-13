@@ -9,6 +9,7 @@
 
 import { dbService } from './db.js';
 import { migrations } from './migrations.js';
+import { sync } from './sync.js';
 import { merge, SYNCED, SYNCED_SETTINGS } from '../core/merge.js';
 import { config } from '../config.js';
 import { t } from '../core/i18n.js';
@@ -35,6 +36,55 @@ const TABLE_WORDS = {
     bodyWeight: format.WORDS.weighIn,
     intake:     format.WORDS.meal
 };
+
+/** Запись из JSON: объект, но не массив и не пустота. */
+const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Ключ записи: непустая строка или число. Объект или пустота ключом не бывают. */
+const годныйКлюч = (v) => (typeof v === 'string' && v !== '') || (typeof v === 'number' && Number.isFinite(v));
+
+/** Поле-объект с признаком разметки: такого в наших записях не бывает (БЕЗ-01). */
+const разметка = (v) => plain(v) && '__raw' in v;
+
+/**
+ * Копия значения без полей-разметки.
+ *
+ * Вывод на экран это уже не исполняет (ui.render признаёт разметкой только
+ * то, что помечено клеймом приложения), но запись из файла не должна и
+ * лежать в базе с такой начинкой: её прочитает ещё кто-нибудь, кроме
+ * ui.render. Счёт отброшенного ведётся в `счёт.n` — человеку о находке
+ * говорится вслух.
+ */
+function отсеять(value, счёт) {
+    if (Array.isArray(value)) {
+        const kept = value.filter((v) => {
+            if (!разметка(v)) return true;
+
+            счёт.n += 1;
+            return false;
+        });
+
+        return kept.map((v) => отсеять(v, счёт));
+    }
+
+    if (!plain(value)) return value;
+
+    const result = {};
+
+    for (const [key, v] of Object.entries(value)) {
+        // __proto__ из JSON приходит обычным ключом, а присвоенный — подменил бы прототип
+        if (key === '__proto__') continue;
+
+        if (разметка(v)) {
+            счёт.n += 1;
+            continue;
+        }
+
+        result[key] = отсеять(v, счёт);
+    }
+
+    return result;
+}
 
 export const backup = {
 
@@ -229,70 +279,175 @@ export const backup = {
     },
 
     /**
-     * Загрузка данных из файла.
+     * Разбор файла до первой записи в базу (ДАН-01).
      *
-     * mode = 'merge' — по тому же правилу, что и облако: побеждает запись с
-     * большим updatedAt. mode = 'replace' — прежние данные стираются.
+     * Читает файл целиком и возвращает готовый к записи набор, ничего не
+     * пишет и не стирает. Негодный файл отклоняется здесь — пока терять нечего.
+     *
+     * Строгость зависит от режима, и это не прихоть:
+     *
+     *   - «Заменить всё» — всё или ничего. Запись, которую пропустили при
+     *     замене, пропала бы насовсем: прежняя история уже стёрта.
+     *   - «Объединить» — по возможности. Прежняя история на месте, и
+     *     негодную запись можно пропустить, назвав число пропущенных.
+     *
+     * Структурная порча (раздел не списком) отклоняет файл в обоих режимах:
+     * так не выглядит ни один файл, который мы выгружали.
      */
-    async restore(payload, { mode = 'merge' } = {}) {
-        if (payload.kind === 'v1') return backup.restoreV1(payload.v1);
+    async prepare(payload, { mode = 'merge' } = {}) {
+        const replace = mode === 'replace';
+        const данные = payload.data;
 
-        if (mode === 'replace') {
-            await dbService.wipe();
+        const порча = () => new Error(t('Файл повреждён: разделы устроены не так, как у копии трекера.'));
 
-            // Полная очистка стирает и отметку о переносе версии 1, и при
-            // следующем запуске он пошёл бы заново — поверх только что
-            // восстановленной копии. Повторно сводить их незачем.
-            await dbService.setSetting('v1ImportedAt', Date.now());
-        }
+        if (!plain(данные)) throw порча();
+        if (payload.state != null && !Array.isArray(payload.state)) throw порча();
+        if (payload.settings != null && !plain(payload.settings)) throw порча();
 
-        const counts = {};
+        const plan = {
+            replace,
+            state: [],
+            tables: {},
+            workouts: [],
+            settings: payload.settings || null,
+            counts: {},
+            skipped: 0,
+            cleaned: 0
+        };
+
+        const счёт = { n: 0 };
+        let записейВФайле = 0;
 
         /*
          * Сказанное о себе кладётся по тому же правилу, что и записи
          * (Р-152): при замене — как есть, при слиянии — только если
          * входящее свежее здешнего.
          */
-        for (const row of Array.isArray(payload.state) ? payload.state : []) {
-            if (!row?.key || !SYNCED_SETTINGS.includes(row.key)) continue;
+        for (const row of payload.state || []) {
+            if (!plain(row) || !SYNCED_SETTINGS.includes(row.key)) continue;
 
-            const local = mode === 'replace' ? null : await dbService.getSettingRow(row.key);
+            записейВФайле += 1;
+
+            const local = replace ? null : await dbService.getSettingRow(row.key);
             if (merge.resolve(local, row) !== 'take-remote') continue;
 
-            await dbService.applyRemoteSetting(row);
+            plan.state.push({ key: row.key, value: отсеять(row.value, счёт), updatedAt: row.updatedAt });
         }
 
         for (const name of SYNCED) {
-            const records = payload.data[name];
-            if (!Array.isArray(records)) continue;
+            const records = данные[name];
+
+            if (records === undefined || records === null) continue;
+            if (!Array.isArray(records)) throw порча();
 
             const accepted = [];
             const workouts = [];
 
             for (const record of records) {
-                if (!record?.id) continue;
+                записейВФайле += 1;
 
-                const local = mode === 'replace' ? null : await dbService.getRaw(name, record.id);
+                if (!backup.recordFits(name, record)) {
+                    plan.skipped += 1;
+                    continue;
+                }
+
+                const local = replace ? null : await dbService.getRaw(name, record.id);
                 if (merge.resolve(local, record) !== 'take-remote') continue;
 
-                if (name === 'workouts') workouts.push(merge.unpackWorkout(record));
-                else accepted.push(record);
+                const clean = отсеять(record, счёт);
+
+                if (name === 'workouts') workouts.push(merge.unpackWorkout(clean));
+                else accepted.push(clean);
             }
 
-            if (accepted.length) await dbService.applyRemote(name, accepted);
-
-            for (const { workout, sets } of workouts) {
-                await dbService.applyRemoteWorkout(workout, sets);
-            }
-
-            counts[name] = accepted.length + workouts.length;
+            plan.tables[name] = accepted;
+            plan.workouts.push(...workouts);
+            plan.counts[name] = accepted.length + workouts.length;
         }
+
+        plan.cleaned = счёт.n;
+
+        if (replace && plan.skipped) {
+            console.warn('[Копия] Повреждённых записей:', plan.skipped);
+
+            throw new Error(t(
+                'В файле повреждённых записей: {сколько}. «Объединить» пропустит их и загрузит остальное.',
+                { сколько: plan.skipped }
+            ));
+        }
+
+        // Замена пустым файлом — стирание под видом восстановления
+        if (replace && записейВФайле === 0) {
+            throw new Error(t('В файле нет ни одной записи, заменять нечем.'));
+        }
+
+        return plan;
+    },
+
+    /**
+     * Годится ли запись для базы: то, без чего она не ляжет или сломает чтение.
+     *
+     * Не полная проверка схемы, а пороги, на которых всё падало: ключ,
+     * отметка времени и у тренировки — список подходов, каждый со своим
+     * ключом. Тренировка с sets: null роняла разбор (деструктуризация не
+     * подставляет [] вместо null), а подход без ключа не ложился в базу
+     * после того, как база уже была стёрта.
+     */
+    recordFits(name, record) {
+        if (!plain(record) || !годныйКлюч(record.id)) return false;
+
+        if (record.updatedAt != null && !Number.isFinite(record.updatedAt)) return false;
+
+        if (name !== 'workouts' || record.sets === undefined) return true;
+
+        return Array.isArray(record.sets)
+            && record.sets.every((set) => plain(set) && годныйКлюч(set.id));
+    },
+
+    /**
+     * Загрузка данных из файла.
+     *
+     * mode = 'merge' — по тому же правилу, что и облако: побеждает запись с
+     * большим updatedAt. mode = 'replace' — прежние данные стираются.
+     *
+     * Порядок важен и не случаен (ДАН-01): сначала файл разбирается целиком,
+     * потом одной транзакцией стирается и пишется. Негодный файл или сбой
+     * посреди записи не стоят ни одной записи.
+     */
+    async restore(payload, { mode = 'merge' } = {}) {
+        if (payload.kind === 'v1') return backup.restoreV1(payload.v1);
+
+        const plan = await backup.prepare(payload, { mode });
+
+        await dbService.applySnapshot({
+            replace: plan.replace,
+            state: plan.state,
+            tables: plan.tables,
+            workouts: plan.workouts
+        });
 
         // Настройки не версионируются метками времени, поэтому правило
         // «побеждает свежее» к ним неприменимо: раз файл выбран, берём то,
-        // что в нём
-        if (payload.settings) counts.settings = config.setPortable(payload.settings);
+        // что в нём. Хранятся они не в базе, откатить их нельзя — потому
+        // после записи, а не до
+        if (plan.settings) plan.counts.settings = config.setPortable(plan.settings);
 
-        return counts;
+        /*
+         * Отметки обмена после загрузки устарели (ДАН-05).
+         *
+         * Принятые из файла записи несут свои старые updatedAt, которые
+         * меньше отметки последнего обмена: отбор «изменённое позже» их не
+         * видел, и восстановленная история оставалась только на этом
+         * устройстве. При замене курсор приёма, наоборот, стоял там, где
+         * стоял до стирания, и свежее из облака не приезжало.
+         *
+         * Сброс означает полный проход в обе стороны, где свежесть решает
+         * updatedAt записи, а не её положение относительно отметки. Поднимать
+         * updatedAt загруженным записям нельзя: файл старого дня победил бы
+         * правку, сделанную на втором устройстве после него.
+         */
+        sync.reset();
+
+        return { ...plan.counts, skipped: plan.skipped, cleaned: plan.cleaned };
     }
 };

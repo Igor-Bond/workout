@@ -89,3 +89,37 @@ describe('Проверка обновлений', () => {
         assert(updater.INTERVAL <= 60 * 60 * 1000, 'слишком редко — обновление снова будет приходить с опозданием');
     });
 });
+
+/*
+ * Применение найденной версии — только по нажатию (КОД-03, Р-238).
+ *
+ * Скачанная версия ждёт, и занять место прежней её просит страница, когда
+ * человек нажал «Обновить».
+ */
+describe('Применение обновления', () => {
+
+    it('нажатие просит ожидающую версию занять место', () => {
+        const reg = fakeRegistration();
+        const сообщения = [];
+        reg.waiting = { postMessage: (m) => сообщения.push(m) };
+        updater.use(reg);
+
+        equal(updater.waiting, true);
+        equal(updater.apply(), true);
+        equal(сообщения, [{ type: 'skip-waiting' }]);
+    });
+
+    it('когда ждать некому, apply говорит об этом, а не молчит', () => {
+        updater.use(fakeRegistration());
+
+        equal(updater.waiting, false);
+        equal(updater.apply(), false, 'тогда страницу остаётся просто перечитать');
+    });
+
+    it('без воркера apply ничего не делает', () => {
+        updater.use(null);
+
+        equal(updater.waiting, false);
+        equal(updater.apply(), false);
+    });
+});

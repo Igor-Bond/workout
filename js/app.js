@@ -289,11 +289,19 @@ export const app = {
      * Новая версия уже скачана и ждёт перезагрузки. Сама не применяется:
      * перезагрузка посреди записанного подхода стоит дороже, чем задержка
      * обновления на несколько минут.
+     *
+     * Полоса лежит поверх содержимого, а не в его потоке (ОФ-03, css): вставленная
+     * в поток, она сдвигала экран на свою высоту, и нажатие «Выполнено» в этот
+     * миг попадало мимо. «Позже» убирает её с экрана; вернётся при следующем
+     * запуске или по кнопке проверки в профиле.
      */
     showUpdateBanner() {
         app.showBanner('update', ui.html`
             <span>${t('Доступна новая версия')}</span>
-            <button class="banner-btn" data-action="reload">${t('Обновить')}</button>
+            <span class="banner-actions">
+                <button class="banner-btn banner-btn-quiet" data-action="dismiss-banner" data-banner="update">${t('Позже')}</button>
+                <button class="banner-btn" data-action="apply-update">${t('Обновить')}</button>
+            </span>
         `);
     },
 

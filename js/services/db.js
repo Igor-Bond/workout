@@ -1484,6 +1484,53 @@ export const dbService = {
     },
 
     /**
+     * Загрузка копии одной транзакцией (§41, ДАН-01).
+     *
+     * Стирание и запись — одна операция: упади она на любой строке, база
+     * остаётся такой, какой была. Раньше стирание шло первым и отдельно, и
+     * сбой посреди записи оставлял пустую базу, а человек узнавал об этом из
+     * сообщения «Не удалось загрузить» уже после того, как загружать стало
+     * нечем.
+     *
+     * Всё, что можно было проверить, проверено до сюда (backup.prepare): тут
+     * только запись. Но проверка знает то, что предвидела, а место на диске
+     * кончается и вкладки закрываются без предупреждения — на этот случай
+     * откат и нужен.
+     *
+     * Вложенные вызовы applyRemote* входят в эту же транзакцию: Dexie
+     * присоединяет вложенную к объемлющей, если её таблицы — часть объемлющей.
+     * Ждать внутри можно только базу: любое другое обещание закрыло бы
+     * транзакцию раньше срока.
+     */
+    async applySnapshot({ replace = false, state = [], tables = {}, workouts = [] } = {}) {
+        const all = [
+            db.exercises, db.templates, db.workouts, db.sets,
+            db.bodyWeight, db.intake, db.settings
+        ];
+
+        await db.transaction('rw', all, async () => {
+            if (replace) {
+                await Promise.all(all.map((table) => table.clear()));
+
+                // Полная очистка стирает и отметку о переносе версии 1, и при
+                // следующем запуске он пошёл бы заново — поверх только что
+                // восстановленной копии. Повторно сводить их незачем.
+                await dbService.setSetting('v1ImportedAt', Date.now());
+            }
+
+            for (const row of state) await dbService.applyRemoteSetting(row);
+
+            for (const [name, records] of Object.entries(tables)) {
+                if (records.length) await dbService.applyRemote(name, records);
+            }
+
+            for (const { workout, sets } of workouts) {
+                await dbService.applyRemoteWorkout(workout, sets);
+            }
+        });
+    },
+
+    /**
      * Физическое удаление давно стёртых записей (§36).
      *
      * Мягкое удаление нужно, чтобы стирание доехало до других устройств:

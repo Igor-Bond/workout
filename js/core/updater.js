@@ -31,12 +31,33 @@ export const updater = {
         registration = reg || null;
     },
 
+    /** Есть ли скачанная версия, которая ждёт нажатия «Обновить». */
+    get waiting() {
+        return !!registration?.waiting;
+    },
+
+    /**
+     * Занять место прежней версии: человек нажал «Обновить».
+     *
+     * Возвращает false, если ждать некому: версия уже заняла место, и
+     * остаётся лишь перечитать страницу. Иначе просит ожидающую версию
+     * занять место, и страница перезагрузится сама по controllerchange
+     * (main.js).
+     */
+    apply() {
+        const waiting = registration?.waiting;
+        if (!waiting) return false;
+
+        waiting.postMessage({ type: 'skip-waiting' });
+        return true;
+    },
+
     /**
      * Проверка. Возвращает true, если нашлась новая версия, false — если
      * стоит последняя, и null — если воркера нет или проверяли только что.
      *
-     * Найденная версия ставится и перезагружает приложение сама: этим
-     * занимается подписка на controllerchange в main.js.
+     * Найденная версия скачивается и ждёт: о готовой говорит полоса
+     * «Обновить» (main.js), а применяется она нажатием (КОД-03).
      */
     async check({ force = false } = {}) {
         if (!registration) return null;

@@ -16,8 +16,8 @@
  * запишет настоящую заметку.
  */
 
-import { describe, it, assert } from '../runner.js';
-import { наТелефоне, самопроверка, опустить, ТЕЛЕФОН } from '../helpers/layout.js';
+import { describe, it, assert, equal } from '../runner.js';
+import { наТелефоне, самопроверка, опустить, докРамы, ТЕЛЕФОН } from '../helpers/layout.js';
 import { seed, workout } from '../helpers/dom.js';
 import { dbService } from '../../js/services/db.js';
 import { config } from '../../js/config.js';
@@ -295,6 +295,51 @@ describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
             await проверить(экран, [e.id]);
         });
     }
+
+    /*
+     * Полоса обновления не сдвигает экран (ОФ-03).
+     *
+     * Вставленная в поток, она отодвигала всё ниже на свою высоту: на экране
+     * выполнения «Выполнено» уезжала на 68 точек как раз тогда, когда по ней
+     * собирались нажать.
+     */
+    it('полоса обновления лежит поверх содержимого и ничего не сдвигает', async () => {
+        await наТелефоне('<p id="проба" style="margin: 0">Экран выполнения</p>');
+
+        const док = await докРамы();
+
+        // Хозяин полос стоит в каркасе перед экраном — как в index.html
+        const хозяин = док.createElement('div');
+        хозяин.id = 'banners';
+        хозяин.className = 'banners';
+        док.querySelector('.content').insertBefore(хозяин, док.getElementById('screen'));
+
+        const проба = док.getElementById('проба');
+        const до = проба.getBoundingClientRect().top;
+
+        const полоса = док.createElement('div');
+        полоса.className = 'banner';
+        полоса.dataset.banner = 'update';
+        полоса.innerHTML = '<span>Доступна новая версия</span>'
+            + '<span class="banner-actions"><button class="banner-btn banner-btn-quiet">Позже</button>'
+            + '<button class="banner-btn">Обновить</button></span>';
+        хозяин.appendChild(полоса);
+
+        const после = проба.getBoundingClientRect().top;
+        const рамка = полоса.getBoundingClientRect();
+
+        // Вид читается до того, как полосу уберут: у снятого с дерева узла
+        // живой стиль пуст, и проверка падала бы на ровном месте
+        const положение = док.defaultView.getComputedStyle(полоса).position;
+
+        хозяин.remove();
+
+        equal(после, до, 'содержимое под полосой не должно сдвинуться');
+        equal(положение, 'fixed', 'полоса поверх содержимого, а не в его потоке');
+        assert(рамка.left >= 0 && рамка.right <= ТЕЛЕФОН,
+            `полоса торчит за край: ${рамка.left}…${рамка.right}`);
+        assert(рамка.top >= 0, 'и не уходит выше окна');
+    });
 
     /*
      * Проверка обязана уметь падать: рама, которая ничего не меряет, о любой

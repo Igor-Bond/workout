@@ -138,6 +138,12 @@ export async function самопроверка() {
     return наТелефоне('<div style="width: 900px; height: 20px">нарочно широкий</div>');
 }
 
+/** Документ рамы: для замеров, которым нужно потрогать каркас самому. */
+export async function докРамы() {
+    await поднять();
+    return рама.contentWindow.document;
+}
+
 /** Убрать раму: держать её после набора незачем. */
 export function опустить() {
     рама?.remove();

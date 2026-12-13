@@ -2353,6 +2353,43 @@ svg.heatmap { display: block; }
     min-height: 36px;
 }
 
+/*
+ * Полоса обновления — поверх содержимого, а не в его потоке (ОФ-03).
+ *
+ * Вставленная в начало прокручиваемой области, она сдвигала всё, что ниже, на
+ * свою высоту: на экране выполнения «Выполнено» уезжала на 68 точек как раз
+ * тогда, когда по ней собирались нажать. Проверка обновления идёт при
+ * возвращении в приложение, то есть между подходами, — худшего момента не
+ * придумать. Поверх содержимого она не сдвигает ничего, а лежит выше меню
+ * (40) и ниже окон (100).
+ *
+ * Вверху, а не внизу: низ — это кнопки подхода и меню, и перекрывать их
+ * значило бы переложить ту же беду на другое место.
+ */
+.banner[data-banner="update"] {
+    position: fixed;
+    top: calc(var(--safe-top) + 8px);
+    left: 12px;
+    right: 12px;
+    max-width: var(--content);
+    margin: 0 auto;
+    z-index: 60;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+
+.banner-actions {
+    display: flex;
+    gap: 8px;
+    flex: none;
+}
+
+/* «Позже» не зовёт к действию: рядом с яркой кнопкой она должна уступать */
+.banner-btn-quiet {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--line);
+}
+
 /* ================== ДИАЛОГИ ================== */
 
 .dialog-backdrop {
@@ -2396,6 +2433,9 @@ svg.heatmap { display: block; }
 
 .dialog-title { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
 .dialog-text { font-size: 0.8125rem; color: var(--text-dim); margin-bottom: 16px; }
+
+/* Список строк: каждый перенос в тексте — перенос на экране (сведения об экране) */
+.dialog-text-lines { white-space: pre-line; color: var(--text); }
 
 .dialog-options { margin-bottom: 14px; }
 

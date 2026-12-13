@@ -19,7 +19,7 @@
  * иначе у пользователей останется старый кэш.
  */
 
-const APP_VERSION = 'v319';
+const APP_VERSION = 'v321';
 
 // По префиксу активация отличает свои прежние кэши от кэшей соседей по
 // адресу — см. там
@@ -87,6 +87,7 @@ const PRECACHE_URLS = [
     'js/core/prompt.js',
     'js/core/haptics.js',
     'js/core/athlete.js',
+    'js/core/screeninfo.js',
     'js/core/ui.js',
     'js/core/viewport.js',
     'js/core/voice.js',
@@ -153,6 +154,7 @@ const PRECACHE_URLS = [
  */
 async function precache() {
     const cache = await caches.open(CACHE_NAME);
+    const failed = [];
 
     await Promise.all(PRECACHE_URLS.map(async (url) => {
         try {
@@ -160,15 +162,70 @@ async function precache() {
             if (!response.ok) throw new Error(`ответ ${response.status}`);
             await cache.put(url, response);
         } catch (e) {
+            failed.push(url);
             console.warn('[SW] Не удалось закэшировать', url, e);
         }
     }));
 
-    return (await cache.keys()).length;
+    return { total: (await cache.keys()).length, failed };
+}
+
+/**
+ * Установка либо полная, либо никакая (ПРФ-03).
+ *
+ * Поштучная докачка выше нужна затем, чтобы один файл не уносил остальные.
+ * Но это про кэш, а не про установку: воркер, у которого в запасе не всё,
+ * не имеет права занимать место прежнего. Прежний держит полный запас, и
+ * пока новый не собрал свой целиком, прежний и должен работать. Бросок
+ * ошибки здесь означает именно это: установка не состоялась, старая
+ * версия продолжает, а следующая проверка обновления попробует снова.
+ *
+ * Новая версия ждёт, пока человек не нажмёт «Обновить» (КОД-03):
+ * перезагрузка посреди подхода стоила бы введённого числа и идущего отдыха.
+ * Просьба занять место приходит сообщением ниже. Если прежнего воркера нет
+ * (первая установка), ждать нечего — браузер активирует новый сам.
+ *
+ * Но ждать можно только тех, кто умеет нажимать. Страница прежней версии
+ * показывает полосу, чья кнопка лишь перезагружает страницу, а ожидающего
+ * воркера этим не разбудить: версия застряла бы, пока приложение не закроют
+ * из списка запущенных, — а выглядит это как «обновление не пришло». Поэтому
+ * воркер спрашивает открытые страницы, и если хоть одна не ответила, что
+ * умеет ждать кнопки, ведёт себя по-старому и занимает место сразу.
+ */
+const PAGE_REPLY_TIMEOUT = 800;
+
+/** Ответила ли страница, что умеет ждать кнопки «Обновить». */
+function pageCanWait(client) {
+    return new Promise((resolve) => {
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => resolve(false), PAGE_REPLY_TIMEOUT);
+
+        channel.port1.onmessage = () => {
+            clearTimeout(timer);
+            resolve(true);
+        };
+
+        client.postMessage({ type: 'can-wait-for-button' }, [channel.port2]);
+    });
+}
+
+async function somePageCannotWait() {
+    const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const replies = await Promise.all(pages.map(pageCanWait));
+
+    return replies.includes(false);
 }
 
 self.addEventListener('install', (event) => {
-    event.waitUntil(precache().then(() => self.skipWaiting()));
+    event.waitUntil((async () => {
+        const { failed } = await precache();
+
+        if (failed.length) {
+            throw new Error(`Запас неполный: не скачано ${failed.length} из ${PRECACHE_URLS.length}`);
+        }
+
+        if (await somePageCannotWait()) await self.skipWaiting();
+    })());
 });
 
 // ================== АКТИВАЦИЯ ==================
@@ -209,6 +266,12 @@ self.addEventListener('activate', (event) => {
  * запас, и недостающее докачивается.
  */
 self.addEventListener('message', (event) => {
+    // Человек нажал «Обновить»: ожидающая версия занимает место прежней
+    if (event.data?.type === 'skip-waiting') {
+        event.waitUntil(self.skipWaiting());
+        return;
+    }
+
     if (event.data?.type !== 'verify-precache') return;
 
     event.waitUntil((async () => {
@@ -224,7 +287,7 @@ self.addEventListener('message', (event) => {
 
         console.warn(`[SW] В кэше ${have} из ${PRECACHE_URLS.length}, докачиваю`);
 
-        const restored = await precache();
+        const { total: restored } = await precache();
         event.source?.postMessage({ type: 'precache-restored', have, restored });
     })());
 });

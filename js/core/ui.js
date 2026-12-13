@@ -14,6 +14,21 @@ const ESCAPE_MAP = {
     "'": '&#39;'
 };
 
+/**
+ * Клеймо готовой разметки.
+ *
+ * Раньше разметкой считался любой объект с истинным полем __raw — и этим
+ * полем обладал любой JSON. Запись из резервной копии, из облака или от
+ * соседнего проекта на том же адресе с полем {__raw: true, value: '<img
+ * onerror=…>'} выводилась на экран как есть, и код исполнялся внутри трекера
+ * с доступом ко всей базе и ключам (БЕЗ-01).
+ *
+ * Символ из общего реестра, а не поле: в JSON символов нет, подделать клеймо
+ * данными нельзя. Общий реестр, а не просто Symbol(): тот же модуль, загруженный
+ * дважды под разными адресами, иначе не узнавал бы чужую разметку.
+ */
+const RAW = Symbol.for('workout.ui.raw');
+
 export const ui = {
 
     /** Экранирование текста для вставки в разметку. Всегда для данных. */
@@ -44,7 +59,7 @@ export const ui = {
     render(value) {
         if (value === null || value === undefined || value === false) return '';
         if (Array.isArray(value)) return value.map(ui.render).join('');
-        if (value && value.__raw) return value.value;
+        if (value && value[RAW] === true) return value.value;
         return ui.esc(value);
     },
 
@@ -57,7 +72,7 @@ export const ui = {
      */
     raw(value) {
         return {
-            __raw: true,
+            [RAW]: true,
             value: String(value ?? ''),
             toString() { return this.value; }
         };

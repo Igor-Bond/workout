@@ -87,8 +87,6 @@ actions.on('install', async () => {
     app.renderInstallBanner();
 });
 
-actions.on('reload', () => location.reload());
-
 actions.on('dismiss-banner', (el) => app.hideBanner(el.dataset.banner));
 
 /**
@@ -124,6 +122,10 @@ window.addEventListener('unhandledrejection', (e) => journal.add(e.reason, 'об
  * Обновление не применяется само: перезагрузка посреди записанного подхода
  * стоит дороже, чем задержка обновления. Пользователь нажимает «Обновить»
  * в полосе уведомления, и только тогда новая версия берёт управление.
+ *
+ * Так задумано с самого начала, но до Р-238 код делал обратное: воркер
+ * занимал место сразу после скачивания, и страница перезагружалась через
+ * секунду-две, где бы человек ни был.
  */
 function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
@@ -139,6 +141,11 @@ function registerServiceWorker() {
             updater.use(reg);
             updater.watch();
 
+            // Версия, скачанная раньше и дождавшаяся нас: событие о ней
+            // прошло до этой загрузки, и без этой строки полоса не
+            // появилась бы никогда, пока её не нажмут из профиля
+            if (reg.waiting && navigator.serviceWorker.controller) app.showUpdateBanner();
+
             reg.addEventListener('updatefound', () => {
                 const sw = reg.installing;
                 if (!sw) return;
@@ -153,10 +160,30 @@ function registerServiceWorker() {
         .catch((e) => console.error('[PWA] Не удалось зарегистрировать сервис-воркер:', e));
 
     let reloading = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!hadController || reloading) return;
+
+    const reloadOnce = () => {
+        if (reloading) return;
         reloading = true;
         location.reload();
+    };
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController) return;
+        reloadOnce();
+    });
+
+    /*
+     * «Обновить» в полосе: ожидающая версия занимает место, и страница
+     * перезагружается по controllerchange выше. Если ждать некому (версия уже
+     * заняла место, а полоса осталась на экране), страницу просто перечитываем.
+     *
+     * Запасной срок на случай, когда controllerchange не пришёл: кнопка,
+     * которая ничего не делает, хуже перезагрузки.
+     */
+    actions.on('apply-update', () => {
+        if (!updater.apply()) return reloadOnce();
+
+        setTimeout(reloadOnce, 4000);
     });
 
     /*
@@ -173,6 +200,13 @@ function registerServiceWorker() {
     });
 
     navigator.serviceWorker.addEventListener('message', (e) => {
+        // Воркер спрашивает, ждать ли ему кнопки «Обновить» (sw.js, install):
+        // отвечает только страница, которая умеет её обрабатывать
+        if (e.data?.type === 'can-wait-for-button') {
+            e.ports[0]?.postMessage({ ok: true });
+            return;
+        }
+
         if (e.data?.type === 'precache-restored') {
             console.log(`[PWA] Запас для офлайна восстановлен: было ${e.data.have}, стало ${e.data.restored}`);
         }

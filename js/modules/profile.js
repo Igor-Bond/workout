@@ -11,6 +11,7 @@ import { config, MODES, appleMobile } from '../config.js';
 import { install } from '../core/install.js';
 import { updater } from '../core/updater.js';
 import { fullscreen } from '../core/fullscreen.js';
+import { screenInfo } from '../core/screeninfo.js';
 import { voice } from '../core/voice.js';
 import { i18n, t } from '../core/i18n.js';
 import { format } from '../core/format.js';
@@ -447,6 +448,7 @@ export const profile = {
                 ` : ''}
 
                 <button class="btn btn-ghost" data-action="check-update">${t('Проверить обновление')}</button>
+                <button class="btn btn-ghost" data-action="screen-info">${t('Сведения об экране')}</button>
                 <button class="btn btn-danger" data-action="reset-settings">${t('Сбросить настройки')}</button>
             </div>
         `;
@@ -660,7 +662,10 @@ document.addEventListener('change', async (e) => {
     if (mode === 'replace') {
         const ok = await dialog.confirm({
             title: t('Стереть текущие данные?'),
-            text: t('Вся история в этом браузере будет заменена содержимым файла.'),
+            text: [
+                t('Вся история в этом браузере будет заменена содержимым файла.'),
+                t('Вернуть стёртое будет нечем: сначала выгрузите текущую копию.')
+            ].join(' '),
             confirmText: t('Заменить'),
             danger: true
         });
@@ -669,10 +674,26 @@ document.addEventListener('change', async (e) => {
     }
 
     try {
-        await backup.restore(payload, { mode });
-        await dialog.alert({ title: t('Готово'), text: t('Данные загружены.') });
+        const result = await backup.restore(payload, { mode });
+
+        await dialog.alert({
+            title: t('Готово'),
+            text: [
+                t('Данные загружены.'),
+                result.skipped ? t('Не принято повреждённых записей: {сколько}.', { сколько: result.skipped }) : '',
+                result.cleaned ? t('Отброшено полей с чужой разметкой: {сколько}.', { сколько: result.cleaned }) : ''
+            ].filter(Boolean).join(' ')
+        });
+
+        // Отметки обмена сброшены загрузкой (ДАН-05): пусть сверка с облаком
+        // начнётся сейчас, а не когда-нибудь. Без входа ничего не произойдёт
+        sync.now();
     } catch (error) {
-        await dialog.alert({ title: t('Не удалось загрузить'), text: осечкаОбмена(error.message) });
+        // Запись одной транзакцией: что бы ни случилось, база осталась как была
+        await dialog.alert({
+            title: t('Не удалось загрузить'),
+            text: [error.message, t('Данные в этом браузере остались как были.')].filter(Boolean).join(' ')
+        });
     }
 
     app.render();
@@ -837,11 +858,42 @@ actions.on('check-update', async () => {
 
     const found = await updater.check({ force: true });
 
-    // Найденная версия ставится сама и перезагружает приложение, так что
-    // это сообщение пользователь чаще всего увидеть не успеет
+    // Версия, скачанная раньше и отложенная («Позже»), полосу уже не покажет:
+    // событие о ней прошло. Показывается здесь, по просьбе человека
+    if (found && updater.waiting) app.showUpdateBanner();
+
+    // Новая версия сама не ставится: она скачивается и ждёт кнопки (Р-238)
     await dialog.alert(found
-        ? { title: t('Найдена новая версия'), text: t('Она уже ставится — приложение перезагрузится само.') }
+        ? { title: t('Найдена новая версия'), text: t('Когда она скачается, вверху появится полоса «Обновить». Нажмите её в удобный момент: страница перезагрузится.') }
         : { title: t('Установлена последняя версия'), text: t('Версия {номер}.', { номер: VERSION }) });
+});
+
+/**
+ * Что приложение знает о своём окне (Р-239).
+ *
+ * Нужно, чтобы чинить системные полосы по цифрам, а не на глаз: от версий
+ * Android и Chrome зависит и цвет нижней панели, и то, можно ли оставить сверху
+ * строку состояния. Окно ничего не отправляет — его можно сфотографировать.
+ */
+actions.on('screen-info', async () => {
+    const i = await screenInfo();
+    const нет = t('нет данных');
+    const пара = ([a, b]) => `${a} × ${b}`;
+
+    const строки = [
+        `${t('Система')}: ${[i.система, i.версияСистемы].filter(Boolean).join(' ') || нет}${i.модель ? ` · ${i.модель}` : ''}`,
+        `${t('Браузер')}: ${i.браузер || нет}`,
+        `${t('Режим окна')}: ${i.режим || нет}`,
+        `${t('Тема системы')}: ${i.тёмная ? t('тёмная') : t('светлая')}`,
+        `${t('Окно')}: ${пара(i.окно)}`,
+        i.видимое ? `${t('Видимая часть')}: ${пара(i.видимое)}` : '',
+        `${t('Экран')}: ${пара(i.экран)}`,
+        `${t('Занято системой')}: ${i.занятоСистемой}`,
+        `${t('Отступы полос')}: ${i.отступСверху} / ${i.отступСнизу}`,
+        `${t('Масштаб')}: ${i.масштаб}`
+    ].filter(Boolean);
+
+    await dialog.alert({ title: t('Сведения об экране'), text: строки.join('\n'), lines: true });
 });
 
 actions.on('reset-settings', async () => {
