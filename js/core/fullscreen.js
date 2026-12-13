@@ -18,7 +18,7 @@
  * приложения, а не только на экране выполнения.
  */
 
-import { config, touchDevice } from '../config.js';
+import { config, touchDevice, оконноеПриложение } from '../config.js';
 
 const supported = () =>
     typeof document !== 'undefined'
@@ -156,9 +156,24 @@ export const fullscreen = {
             && !document.fullscreenElement;
     },
 
+    /**
+     * Телефон в окне приложения (Р-244).
+     *
+     * Окно со строкой состояния выбрано ровно затем, чтобы её не прятать, а
+     * полный экран через браузер при каждой разблокировке слетает сам и
+     * возвращается следующим касанием: окно то узкое, то высокое, и экран
+     * прыгает. Поэтому здесь режим не просится вовсе, а старый выбор,
+     * сохранённый до окна (на телефоне он раньше был включён по умолчанию,
+     * и один случайный щелчок оставлял его включённым навсегда), не
+     * слушается.
+     */
+    get inWindow() {
+        return touchDevice() && оконноеПриложение();
+    },
+
     /** Включён ли режим в настройках и доступен ли вообще. */
     get wanted() {
-        return supported() && !fullscreen.byManifest && !!config.get('fullscreen');
+        return supported() && !fullscreen.byManifest && !fullscreen.inWindow && !!config.get('fullscreen');
     },
 
     /** Войти, если пользователь этого просил. Вызывать из обработчика действия. */

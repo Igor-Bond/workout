@@ -7,7 +7,7 @@
  * браузером, который его не умеет, — на iPhone это обычное дело.
  */
 
-import { describe, it, equal } from '../runner.js';
+import { describe, it, equal, assert } from '../runner.js';
 import { fullscreen } from '../../js/core/fullscreen.js';
 import { config } from '../../js/config.js';
 import { press } from '../helpers/dom.js';
@@ -549,5 +549,71 @@ describe('Полный экран и окно приложения', () => {
             снять();
             s.restore();
         }
+    });
+});
+
+describe('Цвета панелей в окне приложения (Р-242)', () => {
+    /*
+     * Нижняя панель красится по манифесту и на лету не меняется, строка
+     * состояния идёт за <meta name="theme-color"> страницы. Два цвета разные
+     * намеренно: «выровнять» их по привычке значило бы потерять чёрную панель.
+     */
+    it('манифест чёрный, а строка состояния остаётся цвета страницы', async () => {
+        const манифест = await (await fetch('../manifest.json')).json();
+        const страница = await (await fetch('../index.html')).text();
+
+        equal(манифест.theme_color, '#000000', 'панель навигации красится отсюда');
+        equal(манифест.background_color, '#000000');
+        assert(страница.includes('<meta name="theme-color" content="#14110f">'),
+            'строка состояния идёт за цветом страницы, а не за манифестом');
+    });
+});
+
+describe('Полный экран в окне приложения на телефоне (Р-244)', () => {
+    /** Подменяет matchMedia: «да» отвечает только на названные запросы. */
+    function режимы(...да) {
+        const было = window.matchMedia;
+        window.matchMedia = (q) => ({
+            matches: да.includes(q), media: q, addEventListener() {}, removeEventListener() {}
+        });
+        return () => { window.matchMedia = было; };
+    }
+
+    /*
+     * Выбор, сохранённый до окна: на телефоне полный экран когда-то был
+     * включён по умолчанию, и один щелчок по выключателю оставлял «включён»
+     * в памяти навсегда. После каждой разблокировки такое приложение
+     * возвращало полный экран первым касанием, и окно прыгало.
+     */
+    it('сохранённый выбор в окне на телефоне полный экран не включает', async () => {
+        const s = stub();
+        const снять = режимы('(pointer: coarse)', '(display-mode: standalone)');
+        const было = config.get('fullscreen');
+
+        try {
+            config.set('fullscreen', true);
+            equal(fullscreen.inWindow, true);
+            equal(fullscreen.wanted, false, 'выбор остался от времён до окна');
+
+            fullscreen.watch();
+            document.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+            await new Promise((r) => setTimeout(r, 30));
+
+            equal(s.calls.enter, 0, 'касание после разблокировки экран не перестраивает');
+        } finally {
+            config.set('fullscreen', было);
+            снять();
+            s.restore();
+        }
+    });
+
+    it('во вкладке браузера и на компьютере окна приложения нет', () => {
+        let снять = режимы('(pointer: coarse)', '(display-mode: browser)');
+        equal(fullscreen.inWindow, false, 'во вкладке окна нет');
+        снять();
+
+        снять = режимы('(display-mode: standalone)');
+        equal(fullscreen.inWindow, false, 'окно на компьютере: касания нет, возвращать нечего');
+        снять();
     });
 });

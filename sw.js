@@ -19,7 +19,7 @@
  * иначе у пользователей останется старый кэш.
  */
 
-const APP_VERSION = 'v324';
+const APP_VERSION = 'v325';
 
 // По префиксу активация отличает свои прежние кэши от кэшей соседей по
 // адресу — см. там
@@ -87,7 +87,6 @@ const PRECACHE_URLS = [
     'js/core/prompt.js',
     'js/core/haptics.js',
     'js/core/athlete.js',
-    'js/core/screeninfo.js',
     'js/core/ui.js',
     'js/core/viewport.js',
     'js/core/voice.js',

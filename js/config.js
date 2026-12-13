@@ -176,7 +176,7 @@ const DEFAULTS = {
  * умолчанию не включается: он прятал бы ту самую строку, ради которой окно
  * выбрано, и вызывал бы прыжок экрана на разблокировке.
  */
-const оконноеПриложение = () =>
+export const оконноеПриложение = () =>
     typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches;
 
 Object.defineProperty(DEFAULTS, 'fullscreen', {

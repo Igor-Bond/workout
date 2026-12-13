@@ -16,7 +16,6 @@ import { updater } from './core/updater.js';
 import { wakeLock } from './core/wakelock.js';
 import { restTimer } from './core/timer.js';
 import { fullscreen } from './core/fullscreen.js';
-import { watchWindow } from './core/screeninfo.js';
 import { journal } from './core/journal.js';
 import { ui } from './core/ui.js';
 import { dialog } from './core/dialog.js';
@@ -242,9 +241,6 @@ async function boot() {
     // Полный экран нельзя включить при запуске: браузер требует действия
     // пользователя. Первое касание — самый ранний момент, когда можно (§31)
     fullscreen.watch();
-
-    // Журнал перемен окна для окошка «Сведения об экране» (Р-240)
-    watchWindow();
 
     /*
      * Смена режима перерисовывает экран.

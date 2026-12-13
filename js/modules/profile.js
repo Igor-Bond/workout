@@ -11,7 +11,6 @@ import { config, MODES, appleMobile } from '../config.js';
 import { install } from '../core/install.js';
 import { updater } from '../core/updater.js';
 import { fullscreen } from '../core/fullscreen.js';
-import { screenInfo, windowLog, paintProbe } from '../core/screeninfo.js';
 import { voice } from '../core/voice.js';
 import { i18n, t } from '../core/i18n.js';
 import { format } from '../core/format.js';
@@ -270,7 +269,7 @@ export const profile = {
                     щёлкал бы, ничего не меняя, — а выключатель, который лжёт,
                     хуже отсутствующего.
                 -->
-                ${fullscreen.supported && !fullscreen.byManifest ? ui.raw(toggle(
+                ${fullscreen.supported && !fullscreen.byManifest && !fullscreen.inWindow ? ui.raw(toggle(
                     'fullscreen',
                     t('Полноэкранный режим'),
                     t('Скрывает системные панели всё время работы')
@@ -289,6 +288,7 @@ export const profile = {
                 <div class="info-row">
                     <span>${t('Сейчас')}</span>
                     <strong>${fullscreen.byManifest ? t('во весь экран с запуска')
+                        : fullscreen.inWindow ? t('в окне приложения')
                         : !fullscreen.supported ? t('браузер не умеет')
                         : fullscreen.active ? t('включён') : t('выключен')}</strong>
                 </div>
@@ -297,7 +297,7 @@ export const profile = {
                     <div class="info-row"><span>${t('Отказ браузера')}</span><strong>${fullscreen.lastError}</strong></div>
                 ` : ''}
 
-                ${!fullscreen.byManifest && fullscreen.supported && !fullscreen.active ? ui.html`
+                ${!fullscreen.byManifest && !fullscreen.inWindow && fullscreen.supported && !fullscreen.active ? ui.html`
                     <button class="btn btn-ghost btn-sm" data-action="fs-now">${t('Включить сейчас')}</button>
                 ` : ''}
 
@@ -321,7 +321,13 @@ export const profile = {
                     решение системы, а не страницы. Сказать об этом надо
                     прямо — иначе выключатель выше выглядит сломанным.
                 -->
-                ${!fullscreen.byManifest && install.installed ? ui.html`
+                ${fullscreen.inWindow ? ui.html`
+                    <p class="hint">
+                        ${t('Приложение открыто в окне: строка состояния сверху и системная панель снизу остаются. Полный экран здесь не включается: после разблокировки он перестраивал окно, и экран прыгал.')}
+                    </p>
+                ` : ''}
+
+                ${!fullscreen.byManifest && !fullscreen.inWindow && install.installed ? ui.html`
                     <p class="hint">
                         ${t('Приложение установлено в оконном режиме — системная полоса снизу остаётся. Чтобы она пропала совсем, удалите значок с домашнего экрана и добавьте заново: во весь экран приложение разворачивается при установке.')}
                     </p>
@@ -448,8 +454,6 @@ export const profile = {
                 ` : ''}
 
                 <button class="btn btn-ghost" data-action="check-update">${t('Проверить обновление')}</button>
-                <button class="btn btn-ghost" data-action="screen-info">${t('Сведения об экране')}</button>
-                <button class="btn btn-ghost" data-action="edge-probe">${t('Проверка полосы снизу')}</button>
                 <button class="btn btn-danger" data-action="reset-settings">${t('Сбросить настройки')}</button>
             </div>
         `;
@@ -867,58 +871,6 @@ actions.on('check-update', async () => {
     await dialog.alert(found
         ? { title: t('Найдена новая версия'), text: t('Когда она скачается, вверху появится полоса «Обновить». Нажмите её в удобный момент: страница перезагрузится.') }
         : { title: t('Установлена последняя версия'), text: t('Версия {номер}.', { номер: VERSION }) });
-});
-
-/**
- * Что приложение знает о своём окне (Р-239).
- *
- * Нужно, чтобы чинить системные полосы по цифрам, а не на глаз: от версий
- * Android и Chrome зависит и цвет нижней панели, и то, можно ли оставить сверху
- * строку состояния. Окно ничего не отправляет — его можно сфотографировать.
- */
-actions.on('screen-info', async () => {
-    const i = await screenInfo();
-    const нет = t('нет данных');
-    const пара = ([a, b]) => `${a} × ${b}`;
-
-    const строки = [
-        `${t('Система')}: ${[i.система, i.версияСистемы].filter(Boolean).join(' ') || нет}${i.модель ? ` · ${i.модель}` : ''}`,
-        `${t('Браузер')}: ${i.браузер || нет}`,
-        `${t('Режим окна')}: ${i.режим || нет}`,
-        `${t('Тема системы')}: ${i.тёмная ? t('тёмная') : t('светлая')}`,
-        `${t('Окно')}: ${пара(i.окно)}`,
-        i.видимое ? `${t('Видимая часть')}: ${пара(i.видимое)}` : '',
-        `${t('Экран')}: ${пара(i.экран)}`,
-        `${t('Занято системой')}: ${i.занятоСистемой}`,
-        `${t('Отступы полос')}: ${i.отступСверху} / ${i.отступСнизу}`,
-        `${t('Масштаб')}: ${i.масштаб}`
-    ].filter(Boolean);
-
-    // Что менялось с запуска: по этому видно, что прыгает при разблокировке
-    const часы = (at) => new Date(at).toLocaleTimeString(undefined, { hour12: false });
-    const перемены = windowLog().map((z) =>
-        `${часы(z.at)} ${z.событие} · ${пара(z.окно)} · ${t('видимая')} ${z.видимая ?? '—'} · ${t('клавиатура')} ${z.вставка} · ${t('верх')} ${z.сверху}`);
-
-    if (перемены.length) строки.push('', `${t('Перемены окна')}:`, ...перемены);
-
-    await dialog.alert({ title: t('Сведения об экране'), text: строки.join('\n'), lines: true });
-});
-
-/**
- * Проба «чья полоска снизу» (Р-241): два шага по семь секунд: красный экран, потом чёрная панель.
- * Снимок экрана в этот момент показывает, рисует тонкую светлую черту внизу
- * страница или система.
- */
-actions.on('edge-probe', async () => {
-    const ok = await dialog.confirm({
-        title: t('Проверка полосы снизу'),
-        text: t('Сначала семь секунд приложение будет красным, потом ещё семь — обычным, но с чёрной панелью системы. Сделайте снимок экрана в каждом из двух случаев и пришлите: по тонкой черте внизу видно, рисует её приложение или система и пропадает ли она на чёрной панели.'),
-        confirmText: t('Начать')
-    });
-
-    if (!ok) return;
-
-    await paintProbe();
 });
 
 actions.on('reset-settings', async () => {

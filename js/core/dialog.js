@@ -189,11 +189,11 @@ function open(innerHtml, defaultValue, { collect = null, setup = null } = {}) {
 export const dialog = {
 
     /** Сообщение с единственной кнопкой. */
-    alert({ title, text, okText = t('Понятно'), lines = false }) {
+    alert({ title, text, okText = t('Понятно') }) {
         return open(ui.html`
             <div class="dialog" role="alertdialog" aria-modal="true">
                 <div class="dialog-title">${title}</div>
-                ${text ? ui.raw(`<div class="dialog-text${lines ? ' dialog-text-lines' : ''}">${ui.esc(text)}</div>`) : ''}
+                ${text ? ui.raw(`<div class="dialog-text">${ui.esc(text)}</div>`) : ''}
                 <div class="dialog-actions">
                     <button class="btn btn-accent" data-value="true" data-primary>${okText}</button>
                 </div>
