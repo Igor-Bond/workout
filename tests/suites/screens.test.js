@@ -8115,3 +8115,181 @@ describe('Очередь начинает тренировку сразу', () =
         await dbService.setSetting('plan', null);
     });
 });
+
+
+/**
+ * Завершение тренировки с экрана выполнения (ПРО-04, Р-253).
+ *
+ * Это единственное необратимое действие экрана: закрытая тренировка уходит в
+ * облако, ложится в историю и считается в статистике. Раньше его не держала
+ * ни одна проверка: любая из пяти правок ниже оставляла все тесты зелёными
+ * (это показала мутационная проверка `tools/mutate.mjs`, M30–M34). Здесь
+ * окна подменены, а ответы названы: что человек выбрал в окне, то и случилось.
+ */
+describe('Выполнение: завершение тренировки', () => {
+
+    /** Окна отвечают заданным и записывают, о чём их спросили. */
+    async function сОкнами(ответы, проход) {
+        const было = { choose: dialog.choose, confirm: dialog.confirm };
+        const спрошено = [];
+
+        dialog.choose = async (o) => { спрошено.push({ окно: 'choose', ...o }); return ответы.choose; };
+        dialog.confirm = async (o) => { спрошено.push({ окно: 'confirm', ...o }); return ответы.confirm; };
+
+        try {
+            return await проход(спрошено);
+        } finally {
+            dialog.choose = было.choose;
+            dialog.confirm = было.confirm;
+        }
+    }
+
+    /** Тренировка на одно упражнение: план из `план` подходов, записано `записано`. */
+    async function открыть(ex, { план = 3, записано = 2 } = {}) {
+        const w = await dbService.createWorkout({
+            type: 'Силовая',
+            plan: [{ exerciseId: ex.id, plannedSets: план, targetReps: 10, weight: 0, skipped: false }]
+        });
+
+        for (let i = 0; i < записано; i++) {
+            await dbService.addSet({
+                workoutId: w.id, exerciseId: ex.id, order: i + 1, setNumber: i + 1,
+                reps: 10, performedAt: Date.now() - (записано - i) * 60000
+            });
+        }
+
+        const host = document.getElementById('screen');
+        const было = host.innerHTML;
+
+        host.innerHTML = await session.render();
+
+        return { w, host, было, ушли: location.hash };
+    }
+
+    function убрать({ host, было, ушли }) {
+        restTimer.stop();
+        host.innerHTML = было;
+        location.hash = ушли;
+    }
+
+    it('«Завершить» закрывает тренировку, гасит отдых и ведёт в итоги', async () => {
+        const ex = await seed({ name: 'Отжимания', kind: 'reps' });
+        const o = await открыть(ex);
+
+        try {
+            restTimer.start(90, ex.id);
+            assert(restTimer.running, 'отдых до завершения идёт');
+
+            await сОкнами({ confirm: true }, async (спрошено) => {
+                await press('sess-finish');
+
+                equal(спрошено.length, 1, 'человека спросили один раз');
+                equal(спрошено[0].окно, 'confirm');
+                assert(String(спрошено[0].text).includes('2'), `окно называет число подходов: ${спрошено[0].text}`);
+            });
+
+            equal((await dbService.getWorkout(o.w.id)).status, 'done', 'тренировка закрыта');
+            assert(!restTimer.running, 'отдых погашен вместе с тренировкой');
+            equal(location.hash, `#/summary/${o.w.id}/done`, 'и человек в итогах');
+            assert(!(await dbService.getActiveWorkout()), 'активной тренировки не осталось');
+        } finally {
+            убрать(o);
+        }
+    });
+
+    it('отказ в окне оставляет тренировку идти', async () => {
+        const ex = await seed({ name: 'Отжимания', kind: 'reps' });
+        const o = await открыть(ex);
+
+        try {
+            restTimer.start(90, ex.id);
+
+            await сОкнами({ confirm: false }, () => press('sess-finish'));
+
+            equal((await dbService.getWorkout(o.w.id)).status, 'active', 'тренировка не закрыта');
+            assert(restTimer.running, 'отдых идёт');
+            assert(location.hash !== `#/summary/${o.w.id}/done`, 'в итоги не увели');
+        } finally {
+            убрать(o);
+        }
+    });
+
+    it('без подходов предлагается удалить, и «вернуться» ничего не трогает', async () => {
+        const ex = await seed({ name: 'Отжимания', kind: 'reps' });
+        const o = await открыть(ex, { записано: 0 });
+
+        try {
+            await сОкнами({ choose: 'stay' }, async (спрошено) => {
+                await press('sess-finish');
+
+                equal(спрошено.length, 1);
+                equal(спрошено[0].окно, 'choose', 'спросили выбором: завершать нечего');
+            });
+
+            const осталась = await dbService.getActiveWorkout();
+
+            assert(осталась && осталась.id === o.w.id, 'пустая тренировка осталась на месте');
+        } finally {
+            убрать(o);
+        }
+    });
+
+    it('без подходов «Удалить тренировку» убирает её и ведёт на главный', async () => {
+        const ex = await seed({ name: 'Отжимания', kind: 'reps' });
+        const o = await открыть(ex, { записано: 0 });
+
+        try {
+            await сОкнами({ choose: 'delete' }, () => press('sess-finish'));
+
+            assert(!(await dbService.getActiveWorkout()), 'активной тренировки не осталось');
+
+            const все = await dbService.listWorkouts({ status: null });
+
+            assert(все.every((x) => x.id !== o.w.id), 'в истории её тоже нет');
+            equal(location.hash, '#/home');
+        } finally {
+            убрать(o);
+        }
+    });
+
+    describe('когда закрылся весь план', () => {
+
+        it('«Завершить тренировку» в разговоре закрывает её и ведёт в итоги', async () => {
+            const ex = await seed({ name: 'Отжимания', kind: 'reps' });
+            const o = await открыть(ex, { план: 1, записано: 0 });
+
+            try {
+                document.getElementById('f-reps').value = '12';
+
+                await сОкнами({ choose: 'finish' }, async (спрошено) => {
+                    await press('sess-done');
+
+                    equal(спрошено.length, 1);
+                    equal(спрошено[0].title, 'План тренировки выполнен');
+                });
+
+                equal((await dbService.getWorkout(o.w.id)).status, 'done', 'тренировка закрыта');
+                equal(location.hash, `#/summary/${o.w.id}/done`);
+                assert(!restTimer.running, 'отдыха после конца тренировки нет');
+            } finally {
+                убрать(o);
+            }
+        });
+
+        it('«Продолжить» оставляет тренировку идти', async () => {
+            const ex = await seed({ name: 'Отжимания', kind: 'reps' });
+            const o = await открыть(ex, { план: 1, записано: 0 });
+
+            try {
+                document.getElementById('f-reps').value = '12';
+
+                await сОкнами({ choose: 'continue' }, () => press('sess-done'));
+
+                equal((await dbService.getWorkout(o.w.id)).status, 'active', 'тренировка идёт');
+                equal((await dbService.listSets(o.w.id)).length, 1, 'записанный подход на месте');
+            } finally {
+                убрать(o);
+            }
+        });
+    });
+});

@@ -295,3 +295,101 @@ describe('Копия: имя файла и версия формата', () => {
         assert(отказ.message.includes('обновите'), 'и человек должен узнать, что делать');
     });
 });
+
+
+/**
+ * Что сказано в окне подтверждения и как грузится история версии 1
+ * (ПРО-04, Р-253).
+ *
+ * Окно подтверждения — последнее, что человек читает перед «Заменить всё», а
+ * загрузка файла из первой версии идёт мимо общего разбора и до сих пор
+ * держалась только преобразованием в миграциях. Правки M35–M38 в
+ * `tools/mutate.mjs` оставляли все прежние проверки зелёными.
+ */
+describe('Окно подтверждения копии', () => {
+
+    const ЗАПИСЬ = (date, name = 'Жим лёжа') => ({
+        date, type: 'Силовая', durationMs: 3600000,
+        exercises: [{ name, weight: 60, sets: [{ set: 1, reps: 10, weight: 60 }, { set: 2, reps: 8, weight: 60 }] }]
+    });
+
+    it('про файл версии 1 называет число тренировок', () => {
+        const файл = backup.parse(JSON.stringify([ЗАПИСЬ('2024-03-01T10:00:00Z'), ЗАПИСЬ('2024-03-03T10:00:00Z')]));
+
+        equal(файл.kind, 'v1');
+        equal(backup.describe(файл), '2 тренировки из прошлой версии');
+    });
+
+    it('про современный файл называет таблицы словами, чужую — под её именем', () => {
+        const что = backup.describe({
+            kind: 'v2',
+            data: { exercises: [{}, {}], workouts: [{}], таблицаИзБудущего: [{}, {}, {}] }
+        });
+
+        equal(что, '2 упражнения, 1 тренировка, таблицаИзБудущего: 3');
+    });
+
+    it('сказанное о себе и план называет словами, а пустое — молчанием', () => {
+        const с = backup.describe({ kind: 'v2', data: { workouts: [{}] }, state: [{ key: 'lang', value: 'ru' }] });
+        const без = backup.describe({ kind: 'v2', data: { workouts: [{}] }, state: [] });
+
+        equal(с, '1 тренировка, сказанное о себе и план');
+        equal(без, '1 тренировка');
+    });
+});
+
+describe('Загрузка истории версии 1', () => {
+
+    const ЗАПИСЬ = (date, name = 'Жим лёжа') => ({
+        date, type: 'Силовая', durationMs: 3600000,
+        exercises: [{ name, weight: 60, sets: [{ set: 1, reps: 10, weight: 60 }, { set: 2, reps: 8, weight: 60 }] }]
+    });
+
+    async function чисто() {
+        await dbService.open();
+        await dbService.wipe();
+    }
+
+    it('грузит тренировки, а нечитаемые считает отдельно', async () => {
+        await чисто();
+
+        const итог = await backup.restoreV1([
+            ЗАПИСЬ('2024-03-01T10:00:00Z'),
+            ЗАПИСЬ('2024-03-03T10:00:00Z'),
+            ЗАПИСЬ('не дата')
+        ]);
+
+        equal(итог, { workouts: 2, skipped: 0, unreadable: 1 });
+        equal((await dbService.listWorkouts({ status: null })).length, 2);
+        equal((await dbService.listExercises({ includeArchived: true })).length, 1, 'упражнение одно на две тренировки');
+    });
+
+    it('повторная загрузка того же файла историю не удваивает', async () => {
+        await чисто();
+
+        const файл = [ЗАПИСЬ('2024-03-01T10:00:00Z'), ЗАПИСЬ('2024-03-03T10:00:00Z')];
+
+        await backup.restoreV1(файл);
+
+        const вторая = await backup.restoreV1(файл);
+
+        equal(вторая, { workouts: 0, skipped: 2, unreadable: 0 }, 'обе тренировки названы уже загруженными');
+        equal((await dbService.listWorkouts({ status: null })).length, 2, 'в истории по-прежнему две');
+    });
+
+    it('упражнение, заведённое только ради пропущенной тренировки, не остаётся', async () => {
+        await чисто();
+
+        await backup.restoreV1([ЗАПИСЬ('2024-03-01T10:00:00Z', 'Жим лёжа')]);
+
+        // Та же дата, другое упражнение: тренировка пропускается как уже загруженная
+        const итог = await backup.restoreV1([ЗАПИСЬ('2024-03-01T10:00:00Z', 'Присед')]);
+
+        equal(итог.workouts, 0);
+        equal(итог.skipped, 1);
+
+        const названия = (await dbService.listExercises({ includeArchived: true })).map((e) => e.name);
+
+        assert(!названия.includes('Присед'), `«Присед» без тренировки не нужен: ${названия.join(', ')}`);
+    });
+});

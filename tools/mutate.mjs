@@ -84,7 +84,37 @@ const МУТАНТЫ = {
 
     // «Сначала кэш» кладёт в кэш и ответ с ошибкой
     M27: ['sw.js', '\n    if (response && response.ok) cache.put(request, response.clone());\n    return response;\n}',
-        '\n    if (response) cache.put(request, response.clone());\n    return response;\n}']
+        '\n    if (response) cache.put(request, response.clone());\n    return response;\n}'],
+
+    // ----- Завершение тренировки с экрана и загрузка копии (ПРО-04, Р-253) -----
+
+    // «Завершить тренировку?»: отказ в окне не останавливает завершение
+    M30: ['js/modules/session.js', 'if (!ok) return;\n\n    await finishWorkout(workout);', 'if (false) return;\n\n    await finishWorkout(workout);'],
+
+    // Тренировка без подходов удаляется, что бы человек ни выбрал в окне
+    M31: ['js/modules/session.js', "if (choice !== 'delete') return;\n\n        await dbService.deleteWorkout(workout.id);",
+        "if (false) return;\n\n        await dbService.deleteWorkout(workout.id);"],
+
+    // Закрытая тренировка оставляет идущий отдых
+    M32: ['js/modules/session.js', 'haptics.tap();\n\n    restTimer.stop();\n    currentId = null;', 'haptics.tap();\n\n    currentId = null;'],
+
+    // «Завершить» в разговоре после закрытого плана ничего не завершает
+    M33: ['js/modules/session.js', "if (choice === 'finish') await finishWorkout(workout);\n        return;\n    }", "if (choice === 'finish') return;\n        return;\n    }"],
+
+    // После завершения человек не попадает в итоги
+    M34: ['js/modules/session.js', "    app.go('summary', workout.id, 'done');\n}", "    app.go('home');\n}"],
+
+    // Окно подтверждения копии молчит о сказанном о себе
+    M35: ['js/services/backup.js', 'if (Array.isArray(payload.state) && payload.state.length) {', 'if (false) {'],
+
+    // Загрузка истории версии 1 не отличает уже загруженные тренировки
+    M36: ['js/services/backup.js', 'result.workouts.filter((w) => !taken.has(w.startedAt))', 'result.workouts.filter(() => true)'],
+
+    // Загрузка истории версии 1 заводит упражнения от пропущенных тренировок
+    M37: ['js/services/backup.js', 'exercises: result.exercises.filter((e) => usedExercises.has(e.id)),', 'exercises: result.exercises,'],
+
+    // Окно подтверждения называет на одну тренировку больше, чем в файле версии 1
+    M38: ['js/services/backup.js', 'сколько: format.count(payload.v1.length, format.WORDS.workout)', 'сколько: format.count(payload.v1.length + 1, format.WORDS.workout)']
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);
