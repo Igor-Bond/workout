@@ -9,17 +9,18 @@
 
 import { describe, it, equal, assert } from '../runner.js';
 import { journal } from '../../js/core/journal.js';
+import { PREFIX } from '../../js/core/prefix.js';
 
 /** Своё хранилище на время проверки: настоящий журнал трогать незачем. */
 function свой(body) {
-    const было = localStorage.getItem('wt_errors');
-    localStorage.removeItem('wt_errors');
+    const было = localStorage.getItem(`${PREFIX}errors`);
+    localStorage.removeItem(`${PREFIX}errors`);
 
     try {
         return body();
     } finally {
-        if (было === null) localStorage.removeItem('wt_errors');
-        else localStorage.setItem('wt_errors', было);
+        if (было === null) localStorage.removeItem(`${PREFIX}errors`);
+        else localStorage.setItem(`${PREFIX}errors`, было);
     }
 }
 
@@ -92,7 +93,7 @@ describe('Журнал ошибок', () => {
     }));
 
     it('испорченное хранилище читается как пустое', () => свой(() => {
-        localStorage.setItem('wt_errors', 'это не JSON');
+        localStorage.setItem(`${PREFIX}errors`, 'это не JSON');
 
         equal(journal.list(), [], 'иначе журнал ошибок сам стал бы ошибкой');
 

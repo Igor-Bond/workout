@@ -62,6 +62,9 @@ export async function run(root) {
     let passed = 0;
 
     for (const test of tests) {
+        // Сторож сети называет, какая проверка полезла наружу
+        globalThis.__CURRENT_TEST__ = `${test.suite} › ${test.name}`;
+
         try {
             await test.fn();
             results.push({ ...test, ok: true });

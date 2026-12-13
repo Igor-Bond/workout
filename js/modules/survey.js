@@ -21,6 +21,7 @@ import { actions } from '../core/actions.js';
 import { survey } from '../core/survey.js';
 import { feedback } from '../services/feedback.js';
 import { t } from '../core/i18n.js';
+import { PREFIX } from '../core/prefix.js';
 import { app } from '../app.js';
 
 const DONE_KEY = 'surveySent';
@@ -277,7 +278,7 @@ actions.on('sv-send', async () => {
         await feedback.send(entry);
 
         outcome = 'done';
-        try { localStorage.setItem(`wt_${DONE_KEY}`, '1'); } catch { /* приватное окно */ }
+        try { localStorage.setItem(`${PREFIX}${DONE_KEY}`, '1'); } catch { /* приватное окно */ }
     } catch (e) {
         console.warn('[Анкета] Отправить не вышло:', e);
 

@@ -10,6 +10,7 @@
 import { describe, it, equal, assert } from '../runner.js';
 import { fullscreen } from '../../js/core/fullscreen.js';
 import { config } from '../../js/config.js';
+import { PREFIX } from '../../js/core/prefix.js';
 import { press, screen, text } from '../helpers/dom.js';
 
 // Действие «выйти сейчас» живёт в профиле; без импорта его некому
@@ -310,8 +311,8 @@ describe('Полный экран на компьютере', () => {
     }
 
     it('с мышью по умолчанию выключен, с пальцем включён', () => {
-        const было = localStorage.getItem('wt_fullscreen');
-        localStorage.removeItem('wt_fullscreen');
+        const было = localStorage.getItem(`${PREFIX}fullscreen`);
+        localStorage.removeItem(`${PREFIX}fullscreen`);
 
         let restore = pointer('coarse');
         try {
@@ -323,7 +324,7 @@ describe('Полный экран на компьютере', () => {
             equal(config.get('fullscreen'), false, 'на компьютере прятать нечего');
         } finally {
             restore();
-            if (было !== null) localStorage.setItem('wt_fullscreen', было);
+            if (было !== null) localStorage.setItem(`${PREFIX}fullscreen`, было);
         }
     });
 
@@ -336,7 +337,7 @@ describe('Полный экран на компьютере', () => {
      */
     it('после выхода режим не просится обратно', async () => {
         const s = stub();
-        const было = localStorage.getItem('wt_fullscreen');
+        const было = localStorage.getItem(`${PREFIX}fullscreen`);
 
         try {
             config.set('fullscreen', true);
@@ -349,7 +350,7 @@ describe('Полный экран на компьютере', () => {
             equal(fullscreen.active, false, 'режим снят');
             equal(fullscreen.wanted, false, 'обратно не просится');
         } finally {
-            if (было === null) localStorage.removeItem('wt_fullscreen'); else localStorage.setItem('wt_fullscreen', было);
+            if (было === null) localStorage.removeItem(`${PREFIX}fullscreen`); else localStorage.setItem(`${PREFIX}fullscreen`, было);
             s.restore();
         }
     });
@@ -430,7 +431,7 @@ describe('Выход с клавиатуры на компьютере', () => {
     it('с мышью выход выключает настройку', async () => {
         const s = stub();
         const restore = pointer('fine');
-        const было = localStorage.getItem('wt_fullscreen');
+        const было = localStorage.getItem(`${PREFIX}fullscreen`);
 
         try {
             fullscreen.watch();
@@ -443,8 +444,8 @@ describe('Выход с клавиатуры на компьютере', () => {
             equal(config.get('fullscreen'), false, 'иначе следующий клик вернёт режим');
             equal(fullscreen.wanted, false);
         } finally {
-            if (было === null) localStorage.removeItem('wt_fullscreen');
-            else localStorage.setItem('wt_fullscreen', было);
+            if (было === null) localStorage.removeItem(`${PREFIX}fullscreen`);
+            else localStorage.setItem(`${PREFIX}fullscreen`, было);
 
             restore();
             s.restore();
@@ -454,7 +455,7 @@ describe('Выход с клавиатуры на компьютере', () => {
     it('с пальцем настройка остаётся: режим слетел, а не выключен', async () => {
         const s = stub();
         const restore = pointer('coarse');
-        const было = localStorage.getItem('wt_fullscreen');
+        const было = localStorage.getItem(`${PREFIX}fullscreen`);
 
         try {
             fullscreen.watch();
@@ -466,8 +467,8 @@ describe('Выход с клавиатуры на компьютере', () => {
 
             equal(config.get('fullscreen'), true, 'системное окно — не повод выключать режим');
         } finally {
-            if (было === null) localStorage.removeItem('wt_fullscreen');
-            else localStorage.setItem('wt_fullscreen', было);
+            if (было === null) localStorage.removeItem(`${PREFIX}fullscreen`);
+            else localStorage.setItem(`${PREFIX}fullscreen`, было);
 
             restore();
             s.restore();
@@ -495,11 +496,11 @@ describe('Полный экран и окно приложения', () => {
 
     /** Умолчание, а не выбор человека: сохранённое на время стирается. */
     function безВыбора() {
-        const было = localStorage.getItem('wt_fullscreen');
-        localStorage.removeItem('wt_fullscreen');
+        const было = localStorage.getItem(`${PREFIX}fullscreen`);
+        localStorage.removeItem(`${PREFIX}fullscreen`);
         return () => {
-            if (было === null) localStorage.removeItem('wt_fullscreen');
-            else localStorage.setItem('wt_fullscreen', было);
+            if (было === null) localStorage.removeItem(`${PREFIX}fullscreen`);
+            else localStorage.setItem(`${PREFIX}fullscreen`, было);
         };
     }
 

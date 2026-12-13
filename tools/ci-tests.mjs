@@ -17,6 +17,7 @@
 
 import { chromium } from 'playwright';
 import { appendFileSync } from 'node:fs';
+import { неожиданные } from './ci-verdict.mjs';
 
 const АДРЕС = process.argv[2] || 'http://127.0.0.1:4173/tests/index.html';
 
@@ -59,11 +60,13 @@ const browser = await chromium.launch();
  */
 const context = await browser.newContext({ timezoneId: 'Europe/Berlin' });
 const page = await context.newPage();
-const ошибки = [];
+// Что видела страница: исключения, ошибки консоли и обращения наружу (Р-249).
+// Судит их ci-verdict.mjs, здесь только собираются
+const увиденное = { страница: [], консоль: [], внешние: [] };
 
-page.on('pageerror', (e) => ошибки.push(`[страница] ${e.message}`));
+page.on('pageerror', (e) => увиденное.страница.push(e.message));
 page.on('console', (m) => {
-    if (m.type() === 'error' && !m.text().startsWith('[')) ошибки.push(`[консоль] ${m.text()}`);
+    if (m.type() === 'error') увиденное.консоль.push(m.text());
 });
 
 let итог = null;
@@ -76,6 +79,7 @@ try {
     await page.waitForFunction(() => globalThis.__RESULT__, null, { timeout: СРОК });
 
     итог = await page.evaluate(() => globalThis.__RESULT__);
+    увиденное.внешние = await page.evaluate(() => globalThis.__EXTERNAL__ || []);
 
     if (итог.failed > 0) {
         const провалы = await page.evaluate(() => [...document.querySelectorAll('.test.fail')]
@@ -102,18 +106,24 @@ try {
 
 
 /*
- * Ошибки в консоли не валят сборку сами по себе: часть проверок нарочно
- * роняет обработчики и смотрит, что из этого выйдет. Но показать их надо —
- * по ним видно упавшее там, где проверки ничего не заметили.
+ * Непредвиденное на странице валит сборку (Р-249).
+ *
+ * Раньше исключения и ошибки консоли только печатались, а сообщения с «[» в
+ * начале отбрасывались совсем, и сборка оставалась зелёной под настоящими
+ * поломками. Теперь ошибкой считается всё, кроме названных нарочных проб
+ * (ci-verdict.mjs): часть проверок роняет обработчики нарочно.
  */
-if (ошибки.length) {
-    const список = [...new Set(ошибки)].slice(0, 20);
+const непредвиденное = неожиданные(увиденное);
 
-    console.error(`\nОшибки на странице (${ошибки.length}), проверки их не считают:`);
+if (непредвиденное.length) {
+    const список = [...new Set(непредвиденное)].slice(0, 20);
+
+    console.error(`
+Непредвиденное на странице (${непредвиденное.length}), сборка красная:`);
     for (const строка of список) console.error(`  ${строка}`);
 
-    вСводку(['', `### Ошибки на странице (${ошибки.length}), проверки их не считают`, '',
+    вСводку(['', `### Непредвиденное на странице (${непредвиденное.length}), сборка красная`, '',
         ...список.map((с) => `- ${с}`)]);
 }
 
-process.exit(итог && итог.failed === 0 ? 0 : 1);
+process.exit(итог && итог.failed === 0 && !непредвиденное.length ? 0 : 1);

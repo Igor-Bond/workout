@@ -41,7 +41,7 @@ import { coach } from '../../js/modules/coach.js';
 import { intro } from '../../js/modules/intro.js';
 import { program } from '../../js/modules/program.js';
 import { report } from '../../js/modules/report.js';
-import { KEY_SETTING, MODELS_SETTING } from '../../js/services/ai.js';
+import { ai, KEY_SETTING, MODELS_SETTING } from '../../js/services/ai.js';
 import { survey } from '../../js/core/survey.js';
 import { dialog } from '../../js/core/dialog.js';
 import { actions } from '../../js/core/actions.js';
@@ -55,6 +55,21 @@ import { сводкаДела } from '../../js/services/dossier.js';
 
 const DAY = 86400000;
 const has = (node, part) => text(node).includes(part);
+
+/**
+ * Ключ тренера и свежий список моделей (Р-249).
+ *
+ * Экран тренера при открытии сам обновляет список моделей, если он старше суток
+ * или его нет, и ходит за ним к Google. Проверки не должны зависеть от чужого
+ * сервера: с ключом всегда кладётся и свежий список, и экран за ним не идёт.
+ * Проверке, которой нужен именно пустой список, сеть подменяется отказом.
+ */
+async function ключТренера() {
+    // Сначала список, потом ключ: фоновое обновление, дотянувшееся из прошлой проверки,
+    // не должно застать ключ без списка и уйти за ним в сеть
+    await dbService.setSetting(MODELS_SETTING, { at: Date.now(), names: ['gemini-2.5-flash'] });
+    await dbService.setSetting(KEY_SETTING, 'AIzaПроба');
+}
 
 describe('Экран: главная', () => {
 
@@ -5590,7 +5605,7 @@ describe('Экран: тренер', () => {
 
     it('с ключом предлагает готовые вопросы и поле', async () => {
         await seed();
-        await dbService.setSetting(KEY_SETTING, 'AIzaПроба');
+        await ключТренера();
 
         const view = await screen(coach);
 
@@ -5604,7 +5619,7 @@ describe('Экран: тренер', () => {
      */
     it('модель выбирается своим окном, пока список есть', async () => {
         await seed();
-        await dbService.setSetting(KEY_SETTING, 'AIzaПроба');
+        await ключТренера();
         await dbService.setSetting(MODELS_SETTING, {
             at: Date.now(), names: ['gemini-2.5-flash', 'gemini-2.5-pro']
         });
@@ -5617,10 +5632,21 @@ describe('Экран: тренер', () => {
 
     it('без списка остаётся поле для ввода руками', async () => {
         await seed();
-        await dbService.setSetting(KEY_SETTING, 'AIzaПроба');
-        await dbService.setSetting(MODELS_SETTING, null);
+        // Списка нет, и экран пойдёт за ним: сеть подменяется отказом заранее, наружу не уходим
+        const былиМодели = ai.models;
+        ai.models = async () => { throw new Error('сети нет'); };
 
-        const view = await screen(coach);
+        let view;
+
+        try {
+            await ключТренера();
+            await dbService.setSetting(MODELS_SETTING, null);
+
+            view = await screen(coach);
+            await пауза(100);
+        } finally {
+            ai.models = былиМодели;
+        }
 
         assert(view.querySelector('input#ai-model'), 'сети может не быть — запасной ход обязателен');
     });
@@ -5631,7 +5657,7 @@ describe('Экран: тренер', () => {
      */
     it('оборванный ответ виден, назван оборванным, и кнопки переноса под ним нет', async () => {
         await seed();
-        await dbService.setSetting(KEY_SETTING, 'AIzaПроба');
+        await ключТренера();
 
         const настоящий = globalThis.fetch;
         const host = document.getElementById('screen');
@@ -5701,7 +5727,7 @@ describe('Экран: тренер', () => {
 
         it('ушёл на план и вернулся — разговор на месте, и перенести можно снова', async () => {
             await seed();
-            await dbService.setSetting(KEY_SETTING, 'AIzaПроба');
+            await ключТренера();
 
             try {
                 await спросить(ПЛАН);
@@ -5719,13 +5745,18 @@ describe('Экран: тренер', () => {
 
         it('назавтра вчерашний разговор не воскресает: он шёл со вчерашним делом', async () => {
             await seed();
-            await dbService.setSetting(KEY_SETTING, 'AIzaПроба');
+            await ключТренера();
 
             await спросить(ПЛАН);
             coach.leave();
 
             const настоящее = Date.now;
             Date.now = () => настоящее() + DAY;
+
+            // Через сутки список моделей «протух», и экран вправе пойти за новым:
+            // сеть подменяется отказом, наружу не уходим (Р-249)
+            const былиМодели = ai.models;
+            ai.models = async () => { throw new Error('сети нет'); };
 
             try {
                 const view = await screen(coach);
@@ -5734,6 +5765,7 @@ describe('Экран: тренер', () => {
                 assert(hasAction(view, 'coach-preset'), 'новый день начинается с чистого листа');
             } finally {
                 Date.now = настоящее;
+                ai.models = былиМодели;
                 await press('coach-clear');
             }
         });
@@ -5849,7 +5881,7 @@ describe('Экран: сводка для тренера', () => {
         const e = await seed({ name: 'Жим лёжа' });
         await workout(e, [[10, 60]]);
         await dbService.addIntake({ kcal: 820, note: 'завтрак' });
-        await dbService.setSetting(KEY_SETTING, 'AIzaПроба');
+        await ключТренера();
 
         await press('coach-reveal');
 
@@ -6012,7 +6044,7 @@ describe('Тренер: модель', () => {
 
     it('в окне выбора у flash и pro названа их цена', async () => {
         await seed();
-        await dbService.setSetting(KEY_SETTING, 'AIzaПроба');
+        await ключТренера();
         await dbService.setSetting(MODELS_SETTING, { at: Date.now(), names: ['gemini-2.5-flash', 'gemini-2.5-pro'] });
 
         const было = dialog.choose;
@@ -6039,7 +6071,7 @@ describe('Тренер: модель', () => {
 
     it('фоновое обновление уходит с модели, которую Google больше не предлагает', async () => {
         await seed();
-        await dbService.setSetting(KEY_SETTING, 'AIzaПроба');
+        await ключТренера();
         await dbService.setSetting('aiModel', 'gemini-1.0-pro');
         await dbService.setSetting(MODELS_SETTING, { at: 0, names: ['gemini-1.0-pro'] });
 
@@ -6987,7 +7019,7 @@ describe('Экраны: Enter в полях', () => {
 
     it('вопрос тренеру: Ctrl+Enter отправляет, простой Enter — перенос строки', async () => {
         await seed();
-        await dbService.setSetting(KEY_SETTING, 'AIzaПроба');
+        await ключТренера();
 
         const поле = (await screen(coach)).querySelector('#coach-text');
 

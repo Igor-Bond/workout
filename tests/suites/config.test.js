@@ -86,3 +86,47 @@ describe('Настройки без хранилища', () => {
         }
     });
 });
+
+/**
+ * Страница проверок не трогает настройки живого приложения (КОД-04, Р-249).
+ *
+ * Страница проверок лежит на том же адресе, что и приложение, а localStorage
+ * у них один. Проверки включали и выключали облачный обмен, менять длительность
+ * отдыха, сбрасывали настройки целиком, и всё это — под теми же ключами «wt_…»,
+ * что и у настоящего приложения. Открыл человек страницу проверок — и обмен
+ * у него выключен, а отдых другой. База уже была отдельной (WorkoutTrackerTestDB),
+ * настройки — нет.
+ */
+describe('Настройки страницы проверок отделены от живых', () => {
+
+    it('запись идёт не под ключами живого приложения', () => {
+        const живой = 'wt_restSeconds';
+        const было = localStorage.getItem(живой);
+        const прежнее = config.get('restSeconds');
+
+        try {
+            config.set('restSeconds', 143);
+
+            equal(localStorage.getItem(живой), было, 'ключ живого приложения не тронут');
+            equal(config.get('restSeconds'), 143, 'а сама настройка работает');
+        } finally {
+            config.set('restSeconds', прежнее);
+            if (было === null) localStorage.removeItem(живой); else localStorage.setItem(живой, было);
+        }
+    });
+
+    it('сброс не стирает живые настройки', () => {
+        const живой = 'wt_syncEnabled';
+        const было = localStorage.getItem(живой);
+
+        localStorage.setItem(живой, 'true');
+
+        try {
+            config.reset();
+
+            equal(localStorage.getItem(живой), 'true', 'настройка настоящего приложения пережила сброс страницы проверок');
+        } finally {
+            if (было === null) localStorage.removeItem(живой); else localStorage.setItem(живой, было);
+        }
+    });
+});

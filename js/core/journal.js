@@ -16,7 +16,9 @@
  * видел, нельзя (§52).
  */
 
-const KEY = 'wt_errors';
+import { PREFIX } from './prefix.js';
+
+const KEY = `${PREFIX}errors`;
 
 /**
  * Сколько записей хранить.

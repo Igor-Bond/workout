@@ -10,6 +10,7 @@
  */
 
 import { config } from '../config.js';
+import { PREFIX } from './prefix.js';
 
 let endsAt = 0;
 let handle = 0;
@@ -31,7 +32,7 @@ const listeners = { tick: new Set(), finish: new Set() };
  * системой уносит и сессию. Читается один раз при запуске (`restore`).
  * Ломается хранилище — отдых просто не переживёт перезапуск, как раньше.
  */
-export const REST_KEY = 'wt_rest';
+export const REST_KEY = `${PREFIX}rest`;
 
 /** Дольше этого кончившийся отдых уже не напоминают: это не пауза между подходами. */
 const LAPSED_MAX = 20 * 60 * 1000;

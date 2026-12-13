@@ -17,6 +17,7 @@ actions.init();
 
 // Наборы регистрируют проверки самим фактом импорта
 await import('./suites/config.test.js');
+await import('./suites/network.test.js');
 await import('./suites/i18n.test.js');
 await import('./suites/days.test.js');
 await import('./suites/duration.test.js');

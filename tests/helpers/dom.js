@@ -114,7 +114,14 @@ export function parse(html) {
 
 /** Отрисовать экран и разобрать результат. */
 export async function screen(module, params = []) {
-    return parse(await module.render(params));
+    const разметка = await module.render(params);
+
+    // Экран может вести работу в стороне (тренер обновляет список моделей).
+    // Недоведённая до конца, она дотягивается до следующей проверки и ходит в
+    // сеть по чужой, уже стёртой базе (Р-249)
+    if (typeof module.settled === 'function') await module.settled();
+
+    return parse(разметка);
 }
 
 /** Весь текст узла одной строкой — удобно спрашивать «а есть ли там». */

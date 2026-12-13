@@ -116,6 +116,15 @@ async function запомнитьСписок(names) {
  * Обещания не ждём: экран уже отрисован, и держать его ради строки в
  * настройках значило бы задержать сам разговор.
  */
+/**
+ * Идущее в стороне обновление списка (Р-249).
+ *
+ * Экран его не ждёт, но проверкам оно мешало: дотянувшись из прошлой проверки
+ * до уже стёртой базы, оно ходило за списком в сеть. `coach.settled()` отдаёт
+ * его обещание, чтобы проверка могла дождаться конца и не оставлять хвостов.
+ */
+let фоновое = Promise.resolve();
+
 async function освежитьСписок() {
     const key = await dbService.getSetting(KEY_SETTING, '');
     if (!ai.ready(key)) return;
@@ -222,6 +231,11 @@ export const coach = {
     title: 'Тренер',
     nav: 'profile',
 
+    /** Дождаться фонового обновления списка моделей: для проверок (Р-249). */
+    settled() {
+        return фоновое;
+    },
+
     async render() {
         const key = await dbService.getSetting(KEY_SETTING, '');
         const model = await dbService.getSetting(MODEL_SETTING, DEFAULT_MODEL);
@@ -237,7 +251,7 @@ export const coach = {
         const список = (await dbService.getSetting(MODELS_SETTING, null))?.names || [];
 
         // Обновление идёт в стороне: экран не ждёт его и отрисуется сразу
-        освежитьСписок();
+        фоновое = освежитьСписок();
 
         if (!ai.ready(key)) {
             return ui.html`

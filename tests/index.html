@@ -110,8 +110,42 @@
     трекера, «Ноты», шахматы и wortschatz — и воркеры, и кэши браузер ведёт
     по источнику. Снятое подчистую оставляло соседей без офлайна (Р-213).
 -->
+<!-- Сторож внешней сети: отдельным скриптом, чтобы проверка скрипта страницы (sw.test.js) его не трогала -->
+<script>
+    /*
+     * Внешняя сеть закрыта (Р-249).
+     *
+     * Экран тренера с ключом сам спрашивал у Google список моделей: за прогон
+     * уходило одиннадцать настоящих запросов с пробным ключом. Проверки не должны
+     * зависеть от чужого сервера. Запрос на чужой источник отклоняется, как при
+     * обрыве связи, и записывается (без строки запроса: в ней бывают ключи) —
+     * CI падает, если хоть одно обращение осталось непредусмотренным. Проверка,
+     * которой сеть нужна, подменяет fetch сама.
+     */
+    globalThis.__EXTERNAL__ = [];
+
+    const настоящийFetch = globalThis.fetch.bind(globalThis);
+
+    globalThis.fetch = (input, init) => {
+        const запрос = typeof input === 'string' || input instanceof URL ? null : input;
+        const адрес = new URL(запрос ? запрос.url : String(input), location.href);
+
+        if (адрес.origin !== location.origin && /^https?:$/.test(адрес.protocol)) {
+            const метод = (init && init.method) || (запрос && запрос.method) || 'GET';
+
+            globalThis.__EXTERNAL__.push(`${метод} ${адрес.origin}${адрес.pathname} — ${globalThis.__CURRENT_TEST__ || 'до запуска проверок'}`);
+            return Promise.reject(new TypeError('Failed to fetch: внешняя сеть закрыта в проверках'));
+        }
+
+        return настоящийFetch(input, init);
+    };
+</script>
+
 <script>
     globalThis.__WORKOUT_DB__ = 'WorkoutTrackerTestDB';
+
+    // Отдельный префикс ключей localStorage: у проверок и приложения он один (КОД-04, Р-249)
+    globalThis.__WORKOUT_PREFIX__ = 'wt_test_';
 
     (async () => {
         const управлял = !!navigator.serviceWorker?.controller;

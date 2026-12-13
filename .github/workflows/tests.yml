@@ -51,6 +51,11 @@ jobs:
             sleep 1
           done
 
+      # Вердикт сам судит прогон, и ошибиться он может только в сторону «зелёной»:
+      # его проверяют отдельно, без браузера (Р-249)
+      - name: Самопроверка вердикта
+        run: node tools/ci-verdict.selftest.mjs
+
       - name: Прогнать проверки
         run: node tools/ci-tests.mjs http://127.0.0.1:4173/tests/index.html
 
