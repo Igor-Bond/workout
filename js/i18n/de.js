@@ -21,6 +21,8 @@ export const DE = {
     'Отмена': 'Abbrechen',
     'Да': 'Ja',
     'Понятно': 'Verstanden',
+    'Отдых только что закончился': 'Die Pause ist gerade zu Ende gegangen',
+    'Отдых закончился {n} мин назад': 'Die Pause ist vor {n} Min. zu Ende gegangen',
     'Сохранить': 'Speichern',
     'Изменить': 'Ändern',
     'Удалить': 'Löschen',

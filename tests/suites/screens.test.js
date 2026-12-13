@@ -46,7 +46,7 @@ import { survey } from '../../js/core/survey.js';
 import { dialog } from '../../js/core/dialog.js';
 import { actions } from '../../js/core/actions.js';
 import { sync } from '../../js/services/sync.js';
-import { restTimer } from '../../js/core/timer.js';
+import { restTimer, REST_KEY } from '../../js/core/timer.js';
 import { config } from '../../js/config.js';
 
 import { beeper } from '../../js/core/beeper.js';
@@ -1369,6 +1369,60 @@ describe('Выполнение: отмена и проверка числа', ()
         host.innerHTML = await session.render();
         return () => { host.innerHTML = было; };
     }
+
+    /*
+     * Отмена — под рукой сразу после записи (ЭР-04, Р-247).
+     *
+     * Ошибку замечают в ту секунду, когда подход записан. Кнопка пряталась под
+     * «Ещё…», а после записи «Ещё…» уезжало под полосу отдыха и нижнее меню:
+     * прокрутка и три касания. Теперь «↶» стоит прямо в полосе отдыха.
+     */
+    it('в полосе отдыха есть отмена подхода, и она отменяет его', async () => {
+        const ex = await seed({ name: 'Отжимания', kind: 'reps' });
+
+        const w = await dbService.createWorkout({ type: 'Силовая' });
+        await dbService.addSet({ workoutId: w.id, exerciseId: ex.id, order: 0, setNumber: 1, reps: 10, performedAt: Date.now() });
+
+        restTimer.start(90, ex.id);
+        const вернуть = await наЭкран(w);
+        const былоConfirm = dialog.confirm;
+
+        let спрошено = null;
+        dialog.confirm = async (o) => { спрошено = o; return true; };
+
+        try {
+            const кнопка = document.querySelector('.rest-bar [data-action="sess-undo"]');
+
+            assert(кнопка, 'иначе отмена по-прежнему прячется под «Ещё…» и полосой отдыха');
+            assert(кнопка.getAttribute('aria-label')?.includes('Отменить'), 'у значка есть имя, которое прочтёт диктор');
+
+            await press('sess-undo');
+            await пауза(300);
+
+            assert(спрошено, 'стирание остаётся с подтверждением: рядом «+5 с», промахнуться легко');
+            equal((await dbService.listSets(w.id)).length, 0, 'подход стёрт');
+            equal(restTimer.running, false, 'отдых отменённого подхода больше не нужен');
+        } finally {
+            dialog.confirm = былоConfirm;
+            restTimer.stop();
+            вернуть();
+        }
+    });
+
+    it('без записанных подходов отмены в полосе нет', async () => {
+        const ex = await seed({ name: 'Отжимания', kind: 'reps' });
+        const w = await dbService.createWorkout({ type: 'Силовая' });
+
+        restTimer.start(90, ex.id);
+        const вернуть = await наЭкран(w);
+
+        try {
+            equal(document.querySelector('.rest-bar [data-action="sess-undo"]'), null, 'отменять нечего');
+        } finally {
+            restTimer.stop();
+            вернуть();
+        }
+    });
 
     /*
      * В режимах «по кругу» и «по одному» приложение уводит на следующее
@@ -3691,6 +3745,44 @@ describe('Экран: выполнение, полоса отдыха', () => {
                 assert(кнопка, `кнопка ${действие} обязана быть`);
                 assert(!голова.contains(кнопка), 'кнопки идут под подписью, а не в одной строке с ней');
             }
+        } finally {
+            restTimer.stop();
+        }
+    });
+});
+
+/**
+ * Отдых, кончившийся без нас (ЭР-03, Р-247).
+ *
+ * Приложение выгрузили на паузе и открыли заново: сигнала не было, полосы нет,
+ * и человек не знает, сколько уже простоял. Экран говорит об этом одной строкой.
+ */
+describe('Экран: выполнение, отдых кончился без нас', () => {
+
+    it('строка «закончился N мин назад» и «Понятно», которое её убирает', async () => {
+        const ex = await seed();
+        await dbService.createWorkout({ type: 'Силовая', plan: [
+            { exerciseId: ex.id, plannedSets: 3, targetReps: 12, weight: 60, skipped: false }
+        ]});
+
+        config.set('restEnabled', true);
+        restTimer.start(90, ex.id);
+        const запись = JSON.parse(localStorage.getItem(REST_KEY));
+        restTimer.stop();
+        localStorage.setItem(REST_KEY, JSON.stringify({ ...запись, startedAt: запись.startedAt - 400000, endsAt: Date.now() - 190000 }));
+        restTimer.restore();
+
+        try {
+            const view = await screen(session);
+
+            assert(text(view).includes('Отдых закончился 3 мин назад'), `строка о кончившемся отдыхе: ${text(view).slice(0, 200)}`);
+            equal(view.querySelector('.rest-bar'), null, 'полосы с отсчётом нет: считать нечего');
+            assert(hasAction(view, 'rest-skip'), 'есть кнопка, которой строку убирают');
+
+            await press('rest-skip');
+            await пауза(200);
+
+            assert(!text(await screen(session)).includes('Отдых закончился'), 'после «Понятно» строки нет');
         } finally {
             restTimer.stop();
         }

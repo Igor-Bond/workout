@@ -22,6 +22,8 @@ export const EN = {
     'Отмена': 'Cancel',
     'Да': 'Yes',
     'Понятно': 'OK',
+    'Отдых только что закончился': 'Rest just ended',
+    'Отдых закончился {n} мин назад': 'Rest ended {n} min ago',
     'Сохранить': 'Save',
     'Изменить': 'Edit',
     'Удалить': 'Delete',

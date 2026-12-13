@@ -7,7 +7,7 @@
  */
 
 import { describe, it, equal, assert } from '../runner.js';
-import { restTimer } from '../../js/core/timer.js';
+import { restTimer, REST_KEY } from '../../js/core/timer.js';
 import { config } from '../../js/config.js';
 import { press } from '../helpers/dom.js';
 
@@ -354,5 +354,91 @@ describe('Громкость отдыха', () => {
         } finally {
             window.AudioContext = было;
         }
+    });
+});
+
+/**
+ * Отдых переживает перезапуск (ЭР-03, Р-247).
+ *
+ * Время конца жило в переменных модуля. Телефон на паузе в пять-десять минут
+ * убирают, систему выгружает приложение — и после возвращения полосы нет,
+ * сигнал не прозвучит, а отдых растягивается без напоминания.
+ *
+ * Перезапуск здесь — это пустая память при уцелевшей записи в хранилище: то
+ * есть ровно то, что остаётся от закрытого приложения.
+ */
+describe('Отдых после перезапуска', () => {
+
+    /** Заводит отдых, запоминает запись и обнуляет память — как закрытое приложение. */
+    function перезапустить(правка = (запись) => запись) {
+        запустить(90);
+        const запись = JSON.parse(localStorage.getItem(REST_KEY) || 'null');
+        assert(запись, 'запуск отдыха обязан оставлять запись в хранилище');
+
+        restTimer.stop();
+        localStorage.setItem(REST_KEY, JSON.stringify(правка(запись)));
+    }
+
+    it('идущий отдых возвращается с оставшимся временем', () => {
+        перезапустить((з) => ({ ...з, exerciseId: 'e1' }));
+        equal(restTimer.running, false, 'после «закрытия» память пуста');
+
+        equal(restTimer.restore(), true);
+        assert(restTimer.running, 'отсчёт идёт');
+        assert(restTimer.remaining >= 88 && restTimer.remaining <= 90, `осталось ${restTimer.remaining}`);
+        equal(restTimer.exerciseId, 'e1');
+
+        restTimer.stop();
+    });
+
+    it('кончившийся недавно отдых помнится как «закончился N назад»', () => {
+        перезапустить((з) => ({ ...з, startedAt: з.startedAt - 270000, endsAt: Date.now() - 180000 }));
+
+        equal(restTimer.restore(), false, 'идти уже нечему');
+        equal(restTimer.running, false);
+        assert(restTimer.lapsed >= 179 && restTimer.lapsed <= 185, `прошло ${restTimer.lapsed} с`);
+
+        restTimer.stop();
+        equal(restTimer.lapsed, 0, 'нажали «Понятно» — напоминание ушло');
+        equal(localStorage.getItem(REST_KEY), null, 'и запись не осталась');
+    });
+
+    it('давно кончившийся отдых не воскресает', () => {
+        перезапустить((з) => ({ ...з, startedAt: з.startedAt - 4000000, endsAt: Date.now() - 2400000 }));
+
+        equal(restTimer.restore(), false);
+        equal(restTimer.lapsed, 0, 'сорок минут назад — это уже не отдых между подходами');
+        equal(localStorage.getItem(REST_KEY), null, 'запись убрана');
+    });
+
+    it('испорченная запись ничего не ломает', () => {
+        localStorage.setItem(REST_KEY, '{не json');
+        equal(restTimer.restore(), false);
+
+        localStorage.setItem(REST_KEY, JSON.stringify({ endsAt: 'завтра' }));
+        equal(restTimer.restore(), false);
+        equal(localStorage.getItem(REST_KEY), null);
+    });
+
+    it('продление и «Пропустить» попадают в запись', () => {
+        запустить(90);
+        const до = JSON.parse(localStorage.getItem(REST_KEY)).endsAt;
+
+        restTimer.extend(30);
+        const после = JSON.parse(localStorage.getItem(REST_KEY)).endsAt;
+        assert(после >= до + 29000, 'иначе после перезапуска вернётся прежний срок');
+
+        restTimer.stop();
+        equal(localStorage.getItem(REST_KEY), null, 'пропущенный отдых не возвращается');
+    });
+
+    it('новый подход гасит напоминание о прошлом отдыхе', () => {
+        перезапустить((з) => ({ ...з, startedAt: з.startedAt - 270000, endsAt: Date.now() - 180000 }));
+        restTimer.restore();
+        assert(restTimer.lapsed > 0);
+
+        запустить(60);
+        equal(restTimer.lapsed, 0);
+        restTimer.stop();
     });
 });

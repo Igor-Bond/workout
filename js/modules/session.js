@@ -693,9 +693,31 @@ function deltaLine({ last, kind }, own) {
     `;
 }
 
+/**
+ * Отдых кончился, пока приложение было закрыто (ЭР-03, Р-247).
+ *
+ * Сигнала не было, полосы нет, и человек не знает, сколько уже простоял.
+ * Одна тихая строка говорит об этом; «Понятно» её убирает, а следующий
+ * записанный подход убирает сам. Полосой отсчёта она не называется: считать
+ * тут нечего, и проверки полосы её не путают с настоящей.
+ */
+function заметкаОбОтдыхе() {
+    const прошло = restTimer.lapsed;
+    if (!прошло) return '';
+
+    const минут = Math.floor(прошло / 60);
+
+    return ui.html`
+        <div class="rest-lapsed">
+            <span>${минут < 1 ? t('Отдых только что закончился') : t('Отдых закончился {n} мин назад', { n: минут })}</span>
+            <button class="chip" data-action="rest-skip">${t('Понятно')}</button>
+        </div>
+    `;
+}
+
 /** Полоса отдыха. Ввод следующего подхода она не перекрывает (§16). */
 function restBar() {
-    if (!restTimer.running) return '';
+    if (!restTimer.running) return заметкаОбОтдыхе();
 
     /*
      * Чья это величина — общая или своя у упражнения (§16).
@@ -721,6 +743,21 @@ function restBar() {
                 <span class="rest-label">${своё ? t('Отдых для этого упражнения') : t('Отдых')}</span>
                 <strong id="rest-remaining">${format.seconds(restTimer.remaining)}</strong>
             </span>
+            <!--
+                «↶» — отмена только что записанного подхода (ЭР-04, Р-247).
+
+                Ошибку замечают сразу после нажатия, а путь через «Ещё…» после
+                записи уезжал под эту же полосу и нижнее меню: прокрутка и три
+                касания. Значок, а не слово: слово не влезает в ряд на узком
+                экране и сбросило бы «Пропустить» во второй. Имя для диктора и
+                подсказка — полным текстом. Стирание по-прежнему с вопросом,
+                который называет подход: рядом «+5 с», промахнуться легко.
+            -->
+            ${последнийПодход() ? ui.html`
+                <button class="chip rest-undo" data-action="sess-undo"
+                        aria-label="${t('Отменить последний подход')}"
+                        title="${t('Отменить последний подход')}">↶</button>
+            ` : ''}
             <button class="chip" data-action="rest-shorten" data-hold>${t('−{n} с', { n: REST_STEP })}</button>
             <button class="chip" data-action="rest-extend" data-hold>${t('+{n} с', { n: REST_STEP })}</button>
             <button class="chip" data-action="rest-skip">${t('Пропустить')}</button>
@@ -2588,6 +2625,10 @@ actions.on('sess-undo', async () => {
     if (!ok) return;
 
     await dbService.deleteSet(last.id);
+
+    // Отдых шёл от отменённого подхода: без него отсчитывать нечего (ЭР-04)
+    restTimer.stop();
+
     app.render();
 });
 

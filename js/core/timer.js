@@ -20,6 +20,35 @@ let exerciseId = null;
 
 const listeners = { tick: new Set(), finish: new Set() };
 
+/*
+ * Отдых переживает перезапуск (ЭР-03, Р-247).
+ *
+ * Время конца жило только в переменных модуля. Телефон на паузе в пять-десять
+ * минут убирают, система выгружает приложение — и по возвращении полосы нет,
+ * сигнал не прозвучит, а отдых растягивается без напоминания.
+ *
+ * Запись лежит в localStorage, а не в sessionStorage: выгрузка приложения
+ * системой уносит и сессию. Читается один раз при запуске (`restore`).
+ * Ломается хранилище — отдых просто не переживёт перезапуск, как раньше.
+ */
+export const REST_KEY = 'wt_rest';
+
+/** Дольше этого кончившийся отдых уже не напоминают: это не пауза между подходами. */
+const LAPSED_MAX = 20 * 60 * 1000;
+
+/** Когда кончился отдых, пока приложение было закрыто; 0 — не кончался. */
+let lapsedAt = 0;
+
+function persist() {
+    try {
+        if (endsAt > Date.now()) {
+            localStorage.setItem(REST_KEY, JSON.stringify({ endsAt, startedAt, exerciseId }));
+        } else {
+            localStorage.removeItem(REST_KEY);
+        }
+    } catch { /* хранилище недоступно: отдых не переживёт перезапуск */ }
+}
+
 function emit(event) {
     listeners[event].forEach((cb) => {
         try { cb(); } catch (e) { console.error('[Отдых] Ошибка слушателя:', e); }
@@ -197,6 +226,21 @@ function stopInterval() {
     handle = 0;
 }
 
+/** Тикает до конца отдыха и сигналит. Общее у запуска и возвращения после перезапуска. */
+function runInterval() {
+    stopInterval();
+
+    handle = setInterval(() => {
+        if (restTimer.running) return emit('tick');
+
+        stopInterval();
+        endsAt = 0;
+        persist();
+        buzz();
+        emit('finish');
+    }, 250);
+}
+
 export const restTimer = {
 
     /** Идёт ли отсчёт прямо сейчас. */
@@ -216,24 +260,18 @@ export const restTimer = {
 
     /** Запуск. Ничего не делает, если таймер выключен в настройках. */
     start(seconds = config.get('restSeconds'), forExerciseId = null) {
+        // Новый подход — напоминание о прошлом отдыхе больше не к месту
+        lapsedAt = 0;
+
         if (!config.get('restEnabled') || !seconds) return false;
 
         startedAt = Date.now();
         endsAt = startedAt + seconds * 1000;
         exerciseId = forExerciseId;
 
-        stopInterval();
-
         scheduleSignal();
-
-        handle = setInterval(() => {
-            if (restTimer.running) return emit('tick');
-
-            stopInterval();
-            endsAt = 0;
-            buzz();
-            emit('finish');
-        }, 250);
+        runInterval();
+        persist();
 
         emit('tick');
         return true;
@@ -255,6 +293,7 @@ export const restTimer = {
 
         // Сигнал был выложен на прежний срок — переложить на новый
         scheduleSignal();
+        persist();
 
         emit('tick');
     },
@@ -280,6 +319,7 @@ export const restTimer = {
         endsAt = startedAt + всего * 1000;
 
         scheduleSignal();
+        persist();
         emit('tick');
 
         return true;
@@ -318,8 +358,65 @@ export const restTimer = {
         cancelSignal();
         endsAt = 0;
         exerciseId = null;
+        lapsedAt = 0;
+        persist();
         emit('tick');
     },
+
+    /**
+     * Вернуть отдых после перезапуска приложения (ЭР-03).
+     *
+     * Идущий продолжается с тем временем, что осталось, и сигнал выкладывается
+     * заново. Кончившийся недавно не продолжается, но о нём помнят: экран
+     * выполнения скажет, сколько прошло (`lapsed`), пока человек не нажмёт
+     * «Понятно» или не запишет следующий подход. Давний и испорченный записи
+     * молча убираются.
+     *
+     * Вызывается один раз при запуске, до первой отрисовки.
+     */
+    restore() {
+        if (restTimer.running) return false;
+
+        let запись = null;
+
+        try {
+            запись = JSON.parse(localStorage.getItem(REST_KEY) || 'null');
+        } catch { запись = null; }
+
+        const годна = запись && Number.isFinite(запись.endsAt) && Number.isFinite(запись.startedAt);
+        const теперь = Date.now();
+
+        if (годна && config.get('restEnabled') && запись.endsAt > теперь) {
+            startedAt = запись.startedAt;
+            endsAt = запись.endsAt;
+            exerciseId = запись.exerciseId ?? null;
+            lapsedAt = 0;
+
+            scheduleSignal();
+            runInterval();
+            emit('tick');
+            return true;
+        }
+
+        if (годна && config.get('restEnabled') && теперь - запись.endsAt <= LAPSED_MAX) {
+            lapsedAt = запись.endsAt;
+            exerciseId = запись.exerciseId ?? null;
+            emit('tick');
+            return false;
+        }
+
+        try { localStorage.removeItem(REST_KEY); } catch { /* нечего убирать */ }
+        return false;
+    },
+
+    /** Сколько секунд назад кончился отдых, пока приложение было закрыто; 0 — не кончался. */
+    get lapsed() {
+        if (!lapsedAt) return 0;
+
+        const прошло = Date.now() - lapsedAt;
+        return прошло > LAPSED_MAX ? 0 : Math.round(прошло / 1000);
+    },
+
 
     /**
      * Перевыложить сигнал — приложение вернулось из фона.

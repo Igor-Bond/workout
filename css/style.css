@@ -1426,6 +1426,22 @@ tr.is-record td { color: var(--accent); }
  */
 .rest-bar .chip { min-height: 44px; padding: 5px 10px; }
 
+/* Отдых кончился без нас: тихая строка с кнопкой «Понятно» (ЭР-03, Р-247) */
+.rest-lapsed {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 8px;
+    font-size: 0.875rem;
+    color: var(--text-dim);
+}
+.rest-lapsed .chip { min-height: 44px; padding: 5px 14px; }
+
+/* «↶» — отмена подхода (ЭР-04, Р-247): значок крупный, цель — квадрат в сорок четыре точки */
+.rest-bar .rest-undo { min-width: 44px; padding: 5px 0; font-size: 1.5rem; line-height: 1; color: var(--text); }
+
 /*
  * «Пропустить» отодвинуто от «+15 с» (Р-112).
  *
