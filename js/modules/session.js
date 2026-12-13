@@ -868,7 +868,7 @@ function запасБлок(kind = null) {
     const безПовторений = kind === 'time' || kind === 'distance';
 
     const чип = (value, label) => ui.html`
-        <button class="chip ${запас === value ? 'is-active' : ''}"
+        <button class="chip ${запас === value ? 'is-active' : ''}" aria-pressed="${запас === value ? 'true' : 'false'}"
                 data-action="sess-reserve" data-value="${value}">${label}</button>
     `;
 
@@ -1500,7 +1500,7 @@ export const session = {
                 </div>
                 <div class="chips">
                     ${MODES.map((m) => ui.html`
-                        <button class="chip ${mode === m.value ? 'is-active' : ''}"
+                        <button class="chip ${mode === m.value ? 'is-active' : ''}" aria-pressed="${mode === m.value ? 'true' : 'false'}"
                                 data-action="sess-mode" data-mode="${m.value}"
                                 title="${t(m.hint)}">${t(m.label)}</button>
                     `)}

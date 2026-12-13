@@ -554,7 +554,7 @@ function startBlock(last, templates, suggestion, names, due, frequent, очер�
         `)
         : запас === 'templates'
         ? templates.slice(0, 4).map((t) => ui.html`
-            <button class="chip ${suggests(t) ? 'is-active' : ''}"
+            <button class="chip ${suggests(t) ? 'is-active' : ''}" aria-pressed="${suggests(t) ? 'true' : 'false'}"
                     data-action="home-template" data-id="${t.id}">${t.name}</button>
         `)
         : [];

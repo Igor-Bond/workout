@@ -38,7 +38,7 @@ let aboutOpen = false;
 
 function option(q, value, label, on) {
     return ui.html`
-        <button class="opt ${on ? 'is-on' : ''}" data-action="sv-pick"
+        <button class="opt ${on ? 'is-on' : ''}" aria-pressed="${on ? 'true' : 'false'}" data-action="sv-pick"
                 data-q="${q.id}" data-v="${String(value)}">${label}</button>
     `;
 }

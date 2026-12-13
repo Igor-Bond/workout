@@ -282,7 +282,7 @@ const вСписок = (строка) => String(строка || '').split(',').m
 const вСтроку = (список) => список.join(', ');
 
 const чип = (подпись, активен, действие, значение) => ui.html`
-    <button class="chip ${активен ? 'is-active' : ''}" data-action="${действие}" data-value="${значение}">
+    <button class="chip ${активен ? 'is-active' : ''}" aria-pressed="${активен ? 'true' : 'false'}" data-action="${действие}" data-value="${значение}">
         ${подпись}
     </button>
 `;

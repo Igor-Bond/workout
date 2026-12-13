@@ -130,7 +130,7 @@ export const history = {
         const rest = matched.length - page.length;
 
         const typeChips = ['all', ...types].map((type) => ui.html`
-            <button class="chip ${filter.type === type ? 'is-active' : ''}"
+            <button class="chip ${filter.type === type ? 'is-active' : ''}" aria-pressed="${filter.type === type ? 'true' : 'false'}"
                     data-action="hist-type" data-type="${type}">${type === 'all' ? t('Все') : type}</button>
         `);
 
@@ -138,7 +138,7 @@ export const history = {
             ${ui.title(t('История'))}
 
             <div class="chips">
-                <button class="chip is-active" data-action="nav" data-screen="history">${t('Список')}</button>
+                <button class="chip is-active" aria-current="page" data-action="nav" data-screen="history">${t('Список')}</button>
                 <button class="chip" data-action="nav" data-screen="calendar">${t('Календарь')}</button>
             </div>
 
@@ -157,7 +157,7 @@ export const history = {
                 <div class="chips">${typeChips}</div>
 
                 <div class="chips">
-                    <button class="chip ${filter.exerciseId ? 'is-active' : ''}" data-action="hist-exercise">
+                    <button class="chip ${filter.exerciseId ? 'is-active' : ''}" aria-pressed="${filter.exerciseId ? 'true' : 'false'}" data-action="hist-exercise">
                         ${filter.exerciseId ? t('Упражнение: {что}', { что: names[filter.exerciseId] }) : t('Фильтр по упражнению')}
                     </button>
                     ${filter.exerciseId || filter.type !== 'all' || filter.query

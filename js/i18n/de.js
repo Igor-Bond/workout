@@ -617,6 +617,7 @@ export const DE = {
     'лучше': 'besser',
 
     // Разделы
+    'Разделы приложения': 'Bereiche der App',
     'О вас': 'Über dich',
     'Первые шаги': 'Erste Schritte',
     'Что успел попробовать': 'Was du ausprobiert hast',

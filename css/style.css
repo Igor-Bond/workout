@@ -11,6 +11,17 @@
     --panel:     #1d1916;
     --panel-2:   #241f1b;
     --line:      #332c26;
+
+    /*
+     * Граница поля ввода (Р-260).
+     *
+     * Линия карточек и разделителей — это украшение, а граница поля — то, что
+     * отличает его от фона: без неё человек не видит, куда писать. Прежняя
+     * (#332c26) отличалась от карточки в 1,27 раза, а стандарту нужно три.
+     * Отдельная переменная, потому что тем же цветом красить разделители
+     * списков значило бы расчертить весь экран.
+     */
+    --field-line:#786b5f;
     --accent:    #ff7a33;
     --accent-dim:#c9572f;
     --text:      #f3ede4;
@@ -321,8 +332,8 @@ p:last-child { margin-bottom: 0; }
     max-width: var(--content);
     margin: 0 auto;
     display: flex;
-    gap: 4px;
-    padding: 6px 8px;
+    gap: 2px;
+    padding: 6px 4px;
 }
 
 /* Название приложения нужно только боковой колонке на компьютере */
@@ -339,12 +350,32 @@ p:last-child { margin-bottom: 0; }
     border-radius: var(--radius-sm);
     color: var(--text-dim);
     font-family: inherit;
-    font-size: 0.6875rem;
-    letter-spacing: 0.03em;
+    font-size: 0.75rem;
+    letter-spacing: 0.02em;
     text-transform: uppercase;
     padding: 7px 2px;
     cursor: pointer;
     min-height: 44px;
+
+    /*
+     * Вкладка может стать уже своей подписи (Р-260).
+     *
+     * У кнопки в строке по умолчанию `min-width: auto`: она не уже самого
+     * длинного слова, и при крупном шрифте четыре вкладки делили не экран, а
+     * то, что слова требовали. «Профиль» уезжал за правый край, а через него
+     * идут язык, отдых и резервная копия. Теперь вкладки делят ширину поровну,
+     * а слово, которому не хватило, обрезается многоточием: значок на месте,
+     * имя для чтеца с экрана — тоже.
+     */
+    min-width: 0;
+    overflow: hidden;
+}
+
+.nav-btn span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .nav-btn svg {
@@ -428,7 +459,7 @@ p:last-child { margin-bottom: 0; }
 */
 .sub-title {
     color: var(--text-dim);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     margin: 2px 0 8px;
@@ -445,7 +476,7 @@ p:last-child { margin-bottom: 0; }
 }
 
 .card-title {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--text-dim);
@@ -467,7 +498,7 @@ p:last-child { margin-bottom: 0; }
     border: none;
     padding: 0;
     font: inherit;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--text-dim);
@@ -567,7 +598,7 @@ p:last-child { margin-bottom: 0; }
 
 .stub-stage {
     display: inline-block;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--accent-dim);
@@ -675,7 +706,7 @@ select,
 textarea {
     width: 100%;
     background: var(--panel-2);
-    border: 1px solid var(--line);
+    border: 1px solid var(--field-line);
     border-radius: 6px;
     color: var(--text);
     font-family: inherit;
@@ -726,6 +757,17 @@ select {
 input:focus, select:focus, textarea:focus {
     outline: none;
     border-color: var(--accent-dim);
+}
+
+/*
+ * Подсказка в поле своего цвета (ОФ-08, Р-260). Браузерный серый #757575 на
+ * фоне поля даёт 3,54 при нужных 4,5; цвет второго текста приложения даёт
+ * почти шесть. Прозрачность возвращена к единице: Firefox по умолчанию
+ * приглушает подсказку ещё и ею.
+ */
+::placeholder {
+    color: var(--text-dim);
+    opacity: 1;
 }
 
 /*
@@ -1250,7 +1292,7 @@ input.big-input:focus { outline: none; border-color: var(--accent); }
 }
 
 .sess-done-label {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-dim);
     text-transform: uppercase;
     letter-spacing: 0.1em;
@@ -1300,7 +1342,7 @@ input.big-input:focus { outline: none; border-color: var(--accent); }
 
 .prog-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; }
 .prog-count { font-size: 0.875rem; font-weight: 700; color: var(--accent); }
-.prog-state { font-size: 0.6875rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
+.prog-state { font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.04em; }
 
 /* Прошлый и лучший результат (§15) */
 /*
@@ -1396,7 +1438,7 @@ tr.is-record td { color: var(--accent); }
 }
 
 .rest-label {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-dim);
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -1520,13 +1562,13 @@ input.note-input {
 }
 
 tr.log-note td {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-dim);
     padding-top: 0;
     padding-bottom: 8px;
 }
 
-.plan-row-last { font-size: 0.6875rem; color: var(--text-dim); margin-top: 2px; }
+.plan-row-last { font-size: 0.75rem; color: var(--text-dim); margin-top: 2px; }
 /*
  * Просьба вмешаться набрана заметнее факта (Р-126).
  *
@@ -1546,18 +1588,25 @@ tr.log-note td {
 
 table.log { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 
+/*
+ * Заголовки колонок — обычными буквами, а не заглавными (Р-260).
+ *
+ * Прописные с разрядкой занимали на четверть больше места, а у подхода с
+ * повторениями, весом и временем пять колонок: журнал выходил на 330 точек
+ * при 298 в карточке, и красная «×» удаления торчала полоской у края.
+ * Заголовок такой же серый и мелкий, а подход читается целиком.
+ */
 table.log th {
     text-align: left;
     color: var(--text-dim);
-    font-size: 0.6875rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    padding: 6px 4px;
+    font-size: 0.75rem;
+    letter-spacing: 0.01em;
+    padding: 6px 3px;
     border-bottom: 1px solid var(--line);
     white-space: nowrap;
 }
 
-table.log td { padding: 7px 4px; border-bottom: 1px solid var(--line); }
+table.log td { padding: 7px 3px; border-bottom: 1px solid var(--line); }
 table.log tr:last-child td { border-bottom: none; }
 
 /*
@@ -1572,6 +1621,17 @@ table.log tr:last-child td { border-bottom: none; }
     overflow-x: auto;
     overscroll-behavior-x: contain;
 }
+
+/*
+ * Журнал подходов выходит к краям карточки (Р-260).
+ *
+ * Внутри карточки у него было 298 точек, а у подхода с повторениями, весом и
+ * временем нужно 330: красная «×» удаления торчала полоской у края. Поля
+ * карточки — шестнадцать точек с каждой стороны, а у таблицы справа и слева
+ * свои отступы в ячейках, так что на строках и разделителях десять точек поля
+ * ничего не меняют, а таблице дают на двадцать точек больше.
+ */
+.ex-block .table-scroll { margin: 0 -10px; }
 
 .ex-block {
     background: var(--panel);
@@ -1625,7 +1685,7 @@ table.log tr:last-child td { border-bottom: none; }
 
 .tile span {
     display: block;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-dim);
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -1699,7 +1759,7 @@ table.log tr:last-child td { border-bottom: none; }
 .rhythm-strip.is-overdue { border-left-color: var(--bad); }
 
 .rhythm-state  { display: block; font-size: 0.875rem; font-weight: 700; }
-.rhythm-detail { display: block; font-size: 0.6875rem; color: var(--text-dim); margin-top: 2px; }
+.rhythm-detail { display: block; font-size: 0.75rem; color: var(--text-dim); margin-top: 2px; }
 
 /* ================== НАЧАТЬ (§29) ================== */
 
@@ -1757,7 +1817,7 @@ table.log tr:last-child td { border-bottom: none; }
 
 .repeat-card .rep-label {
     display: block;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--text-dim);
@@ -1765,7 +1825,7 @@ table.log tr:last-child td { border-bottom: none; }
 }
 
 .repeat-card .rep-names { display: block; font-size: 0.9375rem; font-weight: 700; line-height: 1.3; }
-.repeat-card .rep-meta { display: block; font-size: 0.6875rem; color: var(--text-dim); margin-top: 4px; }
+.repeat-card .rep-meta { display: block; font-size: 0.75rem; color: var(--text-dim); margin-top: 4px; }
 .repeat-card .rep-meta.is-new { color: var(--accent); }
 
 /* Второстепенные действия строкой ссылок — но с пальцевой площадью нажатия */
@@ -1829,7 +1889,7 @@ table.log tr:last-child td { border-bottom: none; }
 .wk-day {
     flex: 1;
     text-align: center;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-dim);
     background: var(--panel-2);
     border: 1px solid transparent;
@@ -1902,19 +1962,19 @@ table.log tr:last-child td { border-bottom: none; }
 }
 
 .weight-row .w-value small { font-size: 0.75rem; font-weight: 400; color: var(--text-dim); }
-.weight-row .w-meta { font-size: 0.6875rem; color: var(--text-dim); }
+.weight-row .w-meta { font-size: 0.75rem; color: var(--text-dim); }
 
 /* ================== ШАБЛОНЫ ================== */
 
 .tpl-head { margin-bottom: 8px; }
 .tpl-name { font-size: 1rem; font-weight: 700; }
-.tpl-meta { font-size: 0.6875rem; color: var(--text-dim); margin-top: 2px; }
+.tpl-meta { font-size: 0.75rem; color: var(--text-dim); margin-top: 2px; }
 .tpl-list { font-size: 0.75rem; color: var(--text-dim); margin-bottom: 14px; }
 
 /* ================== ИСТОРИЯ ================== */
 
 .hist-count {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-dim);
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -1927,7 +1987,7 @@ table.log tr:last-child td { border-bottom: none; }
 
 .history-item .h-note {
     display: block;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-dim);
     border-left: 2px solid var(--line);
     padding-left: 8px;
@@ -1955,7 +2015,7 @@ table.log tr:last-child td { border-bottom: none; }
 
 .cal-weekdays {
     margin-bottom: 4px;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-dim);
     text-transform: uppercase;
     text-align: center;
@@ -1981,10 +2041,16 @@ table.log tr:last-child td { border-bottom: none; }
 /*
  * Четыре ступени насыщенности вместо градиента: соседние оттенки на
  * маленькой клетке всё равно неразличимы, а ступени читаются сразу.
+ *
+ * Цвета те же, что у тепловой карты на статистике (Р-118), а не свои (Р-260):
+ * у календаря остался старый ряд, и его первая ступень отличалась от пустой
+ * клетки в 1,12 раза. Зарядка на четыре подхода выглядела днём без занятий —
+ * календарь показывал дыры, которых нет. Число на третьей ступени — тёмное:
+ * белое на ней читалось с контрастом 4,1.
  */
-.cal-cell.is-l1 { background: #3a2418; color: var(--text); }
-.cal-cell.is-l2 { background: #6b3a1d; color: var(--text); }
-.cal-cell.is-l3 { background: #a8501f; color: #fff; }
+.cal-cell.is-l1 { background: var(--heat-1); color: var(--text); }
+.cal-cell.is-l2 { background: var(--heat-2); color: var(--text); }
+.cal-cell.is-l3 { background: var(--heat-3); color: var(--bg); }
 .cal-cell.is-l4 { background: var(--accent); color: #1a1310; font-weight: 700; }
 
 .cal-cell.is-today { border-color: var(--text-dim); }
@@ -2009,10 +2075,34 @@ td.cell-tools {
     width: 1%;
     text-align: right;
     white-space: nowrap;
+
+    /* Пробел между кнопками разметки — ещё четыре точки ширины ни за что */
+    font-size: 0;
 }
 
 td.cell-tools .icon-btn { width: 30px; height: 30px; font-size: 0.875rem; }
-td.cell-tools .icon-btn + .icon-btn { margin-left: 16px; }
+td.cell-tools .icon-btn + .icon-btn { margin-left: 12px; }
+
+/*
+ * Кнопка меньше, чем палец, но попадать по ней можно с запасом (Р-260).
+ *
+ * Сорок четыре точки раздули бы каждую строку журнала и ещё добавили бы
+ * ширины таблице, которой и так тесно. Видимая кнопка осталась прежней, а
+ * область нажатия выше её на восемь точек вверх и вниз и шире на половину
+ * зазора в сторону соседней: области встают вплотную и не заходят друг на
+ * друга, так что от удаления по соседству промахнуться по-прежнему нельзя.
+ * Наружу, к краю ячейки, область не выходит: иначе у таблицы появилась бы
+ * своя горизонтальная прокрутка.
+ */
+td.cell-tools .icon-btn { position: relative; }
+
+td.cell-tools .icon-btn::after {
+    content: '';
+    position: absolute;
+    inset: -8px -6px -8px 0;
+}
+
+td.cell-tools .icon-btn + .icon-btn::after { inset: -8px 0 -8px -6px; }
 
 /* ================== ГРАФИКИ (§27) ================== */
 
@@ -2030,11 +2120,11 @@ svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
  * руки, между подходами. Столбцы было видно, а чей столбец и сколько в нём —
  * уже нет: график переставал быть графиком и оставался узором.
  */
-.chart-value { font-size: 0.6875rem; fill: var(--text); font-weight: bold; }
-.chart-label { font-size: 0.6875rem; fill: var(--text-dim); }
+.chart-value { font-size: 0.75rem; fill: var(--text); font-weight: bold; }
+.chart-label { font-size: 0.75rem; fill: var(--text-dim); }
 
 .chart-title {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-dim);
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -2044,7 +2134,7 @@ svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 .chart-empty { color: var(--text-dim); font-size: 0.75rem; padding: 14px 0; text-align: center; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
-.legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.6875rem; color: var(--text-dim); }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.75rem; color: var(--text-dim); }
 .legend .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .legend .dot.is-accent { background: var(--accent); }
 .legend .dot.is-blue { background: var(--blue); }
@@ -2071,7 +2161,7 @@ svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 .heat-days {
     flex: none;
     padding-top: var(--heat-top);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-dim);
 }
 
@@ -2092,7 +2182,7 @@ svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 
 svg.heatmap { display: block; }
 
-.heat-month { font-size: 0.6875rem; }
+.heat-month { font-size: 0.75rem; }
 
 /*
  * Обводка одна на все клетки (Р-119).
@@ -2124,7 +2214,7 @@ svg.heatmap { display: block; }
     align-items: center;
     gap: 4px 10px;
     margin-top: 10px;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-dim);
 }
 
@@ -2164,13 +2254,13 @@ svg.heatmap { display: block; }
 
 .best-label {
     color: var(--accent);
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
 }
 
 /* Изменение показателя к предыдущему периоду (§23.1) */
-.tile-delta { display: block; font-size: 0.6875rem; margin-top: 2px; letter-spacing: 0; text-transform: none; }
+.tile-delta { display: block; font-size: 0.75rem; margin-top: 2px; letter-spacing: 0; text-transform: none; }
 .tile-delta.is-up { color: var(--good); }
 .tile-delta.is-down { color: var(--bad); }
 
@@ -2198,7 +2288,7 @@ svg.heatmap { display: block; }
 
 .pr-main { min-width: 0; }
 .pr-name { display: block; font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pr-meta { display: block; font-size: 0.6875rem; color: var(--text-dim); margin-top: 2px; }
+.pr-meta { display: block; font-size: 0.75rem; color: var(--text-dim); margin-top: 2px; }
 .pr-value { flex: none; font-size: 0.8125rem; font-weight: 700; color: var(--accent); }
 
 /* ================== КАРТОЧКА УПРАЖНЕНИЯ ================== */
@@ -2234,7 +2324,9 @@ svg.heatmap { display: block; }
     font-size: 0.75rem;
     padding: 8px 14px;
     cursor: pointer;
-    min-height: 36px;
+
+    /* Цель нажатия — не меньше заявленных 44 (Р-260): чипы стояли над «Выполнено» по 36 */
+    min-height: 44px;
 }
 
 .chip.is-active { border-color: var(--accent); color: var(--accent); }
@@ -2761,7 +2853,7 @@ input[type=file]::file-selector-button {
     text-align: center;
     border: 1px solid var(--line);
     border-radius: 4px;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-dim);
 }
 
@@ -2807,7 +2899,7 @@ input[type=file]::file-selector-button {
 .iv-clock.is-done  { border-left-color: var(--good); }
 
 .iv-phase {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     letter-spacing: 0.16em;
     text-transform: uppercase;
     color: var(--text-dim);
@@ -2861,7 +2953,7 @@ input[type=file]::file-selector-button {
 .iv-next { font-size: 0.8125rem; color: var(--text-dim); margin-top: 10px; }
 
 .iv-where {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--text-dim);
@@ -3014,7 +3106,7 @@ button.ex-name:active { color: var(--accent); }
 
 /* Подзаголовок внутри раздела: табата длинная и без разбивки не читается */
 .guide-sub {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--text-dim);
@@ -3109,7 +3201,7 @@ button.ex-name:active { color: var(--accent); }
 /* Шкала: цифры одной ширины, подписи концов по краям */
 .sv-scale { align-items: center; }
 .sv-scale .chip, .sv-scale .opt { min-width: 44px; text-align: center; }
-.sv-end { color: var(--text-dim); font-size: 0.6875rem; }
+.sv-end { color: var(--text-dim); font-size: 0.75rem; }
 
 .sv-about { margin-top: 10px; }
 .sv-about .info-row strong { font-weight: 400; text-align: right; max-width: 60%; word-break: break-word; }
@@ -3255,7 +3347,7 @@ button.ex-name:active { color: var(--accent); }
 }
 
 .reserve-label {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-dim);
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -3335,7 +3427,7 @@ button.ex-name:active { color: var(--accent); }
 
 .intro-mark {
     margin-left: 8px;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -3571,7 +3663,7 @@ button.ex-name:active { color: var(--accent); }
 
 .cond-tile span {
     display: block;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     color: var(--text-dim);
     text-transform: uppercase;
     letter-spacing: 0.04em;

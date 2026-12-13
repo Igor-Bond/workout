@@ -384,6 +384,18 @@ export const app = {
             el.dataset.tSource = source;
             el.textContent = i18n.t(source);
         });
+
+        /*
+         * Подписи для чтеца с экрана (ДОС-15, Р-260): «Разделы приложения» у меню. Имя ориентира читалка
+         * произносит голосом языка страницы, и русская подпись при языке en
+         * или de звучала бы английским голосом по буквам.
+         */
+        document.querySelectorAll('[data-t-aria]').forEach((el) => {
+            const source = el.dataset.tAriaSource || el.getAttribute('aria-label') || '';
+
+            el.dataset.tAriaSource = source;
+            el.setAttribute('aria-label', i18n.t(source));
+        });
     },
 
     init() {

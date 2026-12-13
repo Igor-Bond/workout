@@ -3863,14 +3863,14 @@ describe('Экран: выполнение, чтение завершённых 
             const прошлая = await dbService.createWorkout({ type: 'Силовая', plan: [
                 { exerciseId: ex.id, plannedSets: 1, targetReps: 12, skipped: false }
             ]});
-            await dbService.addSet({ workoutId: прошлая.id, exerciseId: ex.id, order: 0, setNumber: 1, reps: 733, performedAt: Date.now() - 86400000 });
+            await dbService.addSet({ workoutId: прошлая.id, exerciseId: ex.id, order: 0, setNumber: 1, reps: 7331, performedAt: Date.now() - 86400000 });
             await dbService.finishWorkout(прошлая.id);
 
             session.leave();
             const после = String(await session.render());
 
-            assert(!до.includes('733'), 'до того прошлого раза не было');
-            assert(после.includes('733'), 'после ухода и возвращения вчерашний результат виден в ориентире');
+            assert(!до.includes('7331'), 'до того прошлого раза не было');
+            assert(после.includes('7331'), 'после ухода и возвращения вчерашний результат виден в ориентире');
             assert(активная.id, 'активная тренировка та же');
         } finally {
             session.leave();

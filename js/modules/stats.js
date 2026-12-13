@@ -592,7 +592,7 @@ export const stats = {
             : null;
 
         const periodChips = calc.PERIODS.map((p) => ui.html`
-            <button class="chip ${period === p.key ? 'is-active' : ''}"
+            <button class="chip ${period === p.key ? 'is-active' : ''}" aria-pressed="${period === p.key ? 'true' : 'false'}"
                     data-action="stats-period" data-period="${p.key}">${t(p.label)}</button>
         `);
 

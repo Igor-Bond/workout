@@ -90,7 +90,7 @@ export const recordsScreen = {
         const fresh = rows.filter((r) => Date.now() - r.at <= MONTH).length;
 
         const chips = SORTS.map((s) => ui.html`
-            <button class="chip ${sort === s.key ? 'is-active' : ''}"
+            <button class="chip ${sort === s.key ? 'is-active' : ''}" aria-pressed="${sort === s.key ? 'true' : 'false'}"
                     data-action="prs-sort" data-sort="${s.key}">${t(s.label)}</button>
         `);
 

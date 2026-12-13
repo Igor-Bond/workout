@@ -265,7 +265,37 @@ const МУТАНТЫ = {
     // Ловушки: отказ политики в журнал не идёт
     M101: ['js/core/traps.js', "    target.addEventListener('securitypolicyviolation', onPolicy);\n", ''],
     // Ловушки: после снятия отказ политики всё ещё пишется
-    M102: ['js/core/traps.js', "        target.removeEventListener('securitypolicyviolation', onPolicy);\n", '']
+    M102: ['js/core/traps.js', "        target.removeEventListener('securitypolicyviolation', onPolicy);\n", ''],
+
+    // Оформление на телефоне (П9, Р-260)
+    // Меню: вкладка снова не может стать уже своей подписи
+    M103: ['css/style.css', '    min-width: 0;\n    overflow: hidden;\n}', '}'],
+    // Журнал подходов снова не выходит к краям карточки
+    M104: ['css/style.css', '.ex-block .table-scroll { margin: 0 -10px; }', '.ex-block .table-scroll { margin: 0; }'],
+    // Заголовки колонок снова прописными с разрядкой
+    M105: ['css/style.css', 'letter-spacing: 0.01em;\n    padding: 6px 3px;', 'letter-spacing: 0.06em;\n    text-transform: uppercase;\n    padding: 6px 3px;'],
+    // Календарь: первая ступень снова почти не отличается от пустого дня
+    M106: ['css/style.css', '.cal-cell.is-l1 { background: var(--heat-1);', '.cal-cell.is-l1 { background: #3a2418;'],
+    // Граница поля снова слабая
+    M107: ['css/style.css', '--field-line:#786b5f;', '--field-line:#332c26;'],
+    // Чип снова ниже 44
+    M108: ['css/style.css', '    min-height: 44px;\n}\n\n.chip.is-active', '    min-height: 36px;\n}\n\n.chip.is-active'],
+    // Область нажатия кнопок строки снова равна самой кнопке
+    M109: ['css/style.css', 'inset: -8px -6px -8px 0;', 'inset: 0;'],
+    // Подсказка в поле снова браузерным серым
+    M110: ['css/style.css', '::placeholder {\n    color: var(--text-dim);\n    opacity: 1;\n}', '::placeholder {\n    opacity: 1;\n}'],
+    // Подпись меню снова мельче 12 точек
+    M111: ['css/style.css', 'font-size: 0.75rem;\n    letter-spacing: 0.02em;', 'font-size: 0.6875rem;\n    letter-spacing: 0.02em;'],
+    // Подпись ориентира не переводится
+    M112: ['js/app.js', "el.setAttribute('aria-label', i18n.t(source));", "el.setAttribute('aria-label', source);"],
+    // Меню не помечено на перевод подписи
+    M113: ['index.html', 'aria-label="Разделы приложения" data-t-aria>', 'aria-label="Разделы приложения">'],
+    // Выбранный вариант сортировки не назван атрибутом
+    M114: ['js/modules/records.js', 'aria-pressed="${sort === s.key ? \'true\' : \'false\'}"', 'aria-pressed="false"'],
+    // Текущая страница в списке не названа
+    M115: ['js/modules/history.js', 'class="chip is-active" aria-current="page" data-action="nav" data-screen="history"', 'class="chip is-active" data-action="nav" data-screen="history"'],
+    // Число на третьей ступени календаря снова белое
+    M116: ['css/style.css', '.cal-cell.is-l3 { background: var(--heat-3); color: var(--bg); }', '.cal-cell.is-l3 { background: var(--heat-3); color: #fff; }']
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

@@ -107,7 +107,7 @@ export const calendar = {
 
             <div class="chips">
                 <button class="chip" data-action="nav" data-screen="history">${t('Список')}</button>
-                <button class="chip is-active" data-action="nav" data-screen="calendar">${t('Календарь')}</button>
+                <button class="chip is-active" aria-current="page" data-action="nav" data-screen="calendar">${t('Календарь')}</button>
             </div>
 
             <div class="card">

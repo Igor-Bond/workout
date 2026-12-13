@@ -374,7 +374,7 @@ function intervalCard() {
     `;
 
     const presets = interval.PRESETS.map((p) => ui.html`
-        <button class="chip ${c.work === p.work && c.rest === p.rest ? 'is-active' : ''}"
+        <button class="chip ${c.work === p.work && c.rest === p.rest ? 'is-active' : ''}" aria-pressed="${c.work === p.work && c.rest === p.rest ? 'true' : 'false'}"
                 data-action="plan-preset" data-preset="${p.key}">${t(p.label)}</button>
     `);
 
@@ -451,7 +451,7 @@ function restCard() {
                 <label>${t('Порядок')}</label>
                 <div class="chips">
                     ${[['', t('Как в настройках')], ['circuit', t('По кругу')], ['linear', t('По одному')]].map(([value, label]) => ui.html`
-                        <button class="chip ${(draft.sequence || '') === value ? 'is-active' : ''}"
+                        <button class="chip ${(draft.sequence || '') === value ? 'is-active' : ''}" aria-pressed="${(draft.sequence || '') === value ? 'true' : 'false'}"
                                 data-action="plan-sequence" data-value="${value}">${label}</button>
                     `)}
                 </div>
@@ -585,7 +585,7 @@ export const plan = {
         const timed = isInterval(draft.type);
 
         const chips = [...TYPES, 'Своё'].map((key) => ui.html`
-            <button class="chip ${draft.type === key ? 'is-active' : ''}"
+            <button class="chip ${draft.type === key ? 'is-active' : ''}" aria-pressed="${draft.type === key ? 'true' : 'false'}"
                     data-action="plan-type" data-type="${key}">${t(key)}</button>
         `);
 

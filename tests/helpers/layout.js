@@ -73,8 +73,11 @@ function поднять() {
  * посчитать разметку, а своих шрифтов у приложения нет — системные готовы
  * сразу, и мерить после них нечего.
  */
-export async function наТелефоне(html) {
+export async function наТелефоне(html, ширина = ТЕЛЕФОН) {
     await поднять();
+
+    // Ширина — свойство рамы, и она одна на все замеры: возвращаем на место
+    рама.width = String(ширина);
 
     const док = рама.contentWindow.document;
 
@@ -123,9 +126,23 @@ export async function наТелефоне(html) {
         if (new Set(высоты).size > 1) вразнобой.push(высоты.join(', '));
     }
 
+    /*
+     * Таблица, которой тесно в своей прокрутке (Р-260).
+     *
+     * Журнал подходов лежит в `.table-scroll`, и когда он шире карточки, в
+     * ней появляется горизонтальная прокрутка: красная «×» удаления торчит
+     * полоской у края, а дойти до неё можно только свайпом без подсказки. На
+     * каркас это не влияет, и замер `лишку` о таком молчит.
+     */
+    const тесно = [...экран.querySelectorAll('.table-scroll')]
+        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+        .map((el) => `${el.scrollWidth} в ${el.clientWidth} (колонки: ${[...el.querySelectorAll('th')]
+            .map((th) => Math.round(th.getBoundingClientRect().width)).join(' + ')})`);
+
     return {
         лишку: Math.max(0, каркас.scrollWidth - каркас.clientWidth),
         вразнобой,
+        тесно,
 
         // Повторы убраны: у вылезшей кнопки торчат и все её потомки, и список
         // из десяти строк об одной ошибке читать нельзя
@@ -136,6 +153,55 @@ export async function наТелефоне(html) {
 /** Проверить, что рама вообще меряет: без этого она о любой вёрстке молчит. */
 export async function самопроверка() {
     return наТелефоне('<div style="width: 900px; height: 20px">нарочно широкий</div>');
+}
+
+/**
+ * Нижнее меню при крупном шрифте (Р-260).
+ *
+ * Меню лежит не в экране, а в каркасе страницы, поэтому берётся из настоящего
+ * `index.html`: свою разметку в проверке можно подогнать под вёрстку, а
+ * вёрстку — под неё, и обе будут в порядке, а в приложении окажется иначе.
+ *
+ * Масштаб — это размер шрифта корня в процентах, как при крупном шрифте в
+ * настройках телефона (Р-112): всё в `rem` растёт вместе с ним.
+ */
+export async function менюПриМасштабе(масштаб, ширина = 360) {
+    const css = await (await fetch(new URL('../css/style.css', location.href).href, { cache: 'no-store' })).text();
+    const страница = await (await fetch(new URL('../index.html', location.href).href, { cache: 'no-store' })).text();
+    const меню = страница.match(/<nav class="nav"[\s\S]*?<\/nav>/)[0];
+
+    const окно = document.createElement('iframe');
+
+    окно.width = String(ширина);
+    окно.height = '800';
+    окно.style.cssText = 'position:fixed;left:-9999px;top:0;border:0;';
+
+    окно.srcdoc = `<!DOCTYPE html><html lang="ru" style="font-size:${масштаб}%"><head><meta charset="UTF-8">
+        <style>${css}</style></head><body><div class="shell">${меню}</div></body></html>`;
+
+    await new Promise((resolve) => {
+        окно.addEventListener('load', resolve, { once: true });
+        document.body.appendChild(окно);
+    });
+
+    const док = окно.contentWindow.document;
+
+    const кнопки = [...док.querySelectorAll('.nav-btn')].map((кнопка) => {
+        const { left, right, width } = кнопка.getBoundingClientRect();
+        const подпись = кнопка.querySelector('span');
+
+        return {
+            имя: подпись.textContent.trim(),
+            left,
+            right,
+            width,
+            обрезана: подпись.scrollWidth > подпись.clientWidth + 1
+        };
+    });
+
+    окно.remove();
+
+    return { ширина, кнопки };
 }
 
 /** Документ рамы: для замеров, которым нужно потрогать каркас самому. */
