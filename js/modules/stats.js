@@ -17,6 +17,7 @@ import { format } from '../core/format.js';
 import { dates } from '../core/dates.js';
 import { t, i18n } from '../core/i18n.js';
 import { estimate } from '../core/estimate.js';
+import { plausible } from '../core/plausible.js';
 import { plan as planCore } from '../core/plan.js';
 import { currentPlan, noteDecision, PLAN_KEY } from './planner.js';
 import { reserve } from '../core/reserve.js';
@@ -935,6 +936,24 @@ async function окноВеса(сВесовВес = null) {
     if (values?.extra) return снятьСВесов();
 
     if (!values || !values.weight) return;
+
+    /*
+     * «8,5» вместо «85» (ДАН-18, Р-258). Не запрет — вопрос: по этой точке
+     * считаются график, «за месяц» и дефицит, и молча принятая опечатка
+     * портит их все.
+     */
+    const странное = plausible.check(values);
+
+    if (странное.length) {
+        const ok = await dialog.confirm({
+            title: t('Похоже на опечатку'),
+            text: plausible.message(странное),
+            confirmText: t('Записать как есть'),
+            cancelText: t('Исправить')
+        });
+
+        if (!ok) return;
+    }
 
     await dbService.setBodyWeight({ weight: values.weight, waist: values.waist, note: values.note });
     app.render();

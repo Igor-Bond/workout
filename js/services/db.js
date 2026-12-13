@@ -1569,7 +1569,9 @@ export const dbService = {
         const [exercises, workouts, sets, templates] = await Promise.all([
             dbService.listExercises({ includeArchived: true }),
             db.workouts.toArray(),
-            db.sets.count(),
+            // Живые, как и всё остальное в этой строке (ДАН-12, Р-258): мягко
+            // удалённые остаются в таблице, пока не пройдёт срок надгробия
+            db.sets.filter(alive).count(),
             dbService.listTemplates()
         ]);
 

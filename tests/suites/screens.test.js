@@ -5824,8 +5824,12 @@ describe('Экран: сводка для тренера', () => {
         const e = await seed({ name: 'Жим лёжа' });
         await workout(e, [[10, 60]]);
 
-        await dbService.addIntake({ kcal: 820, note: 'завтрак' });
-        await dbService.addIntake({ kcal: 640, note: 'обед' });
+        // Вчера, а не сегодня: среднее считается по закрытым дням (ДАН-10, Р-258)
+        const вчера = new Date(Date.now());
+        вчера.setDate(вчера.getDate() - 1);
+
+        await dbService.addIntake({ at: вчера.getTime(), kcal: 820, note: 'завтрак' });
+        await dbService.addIntake({ at: вчера.getTime(), kcal: 640, note: 'обед' });
 
         const поле = (await screen(report)).querySelector('.report-text');
         const текст = поле?.value || поле?.textContent || '';
@@ -5881,7 +5885,11 @@ describe('Экран: сводка для тренера', () => {
     it('в разговоре уходит та же сводка, что и здесь', async () => {
         const e = await seed({ name: 'Жим лёжа' });
         await workout(e, [[10, 60]]);
-        await dbService.addIntake({ kcal: 820, note: 'завтрак' });
+        // Вчера: среднее считается по закрытым дням (ДАН-10, Р-258)
+        const вчера = new Date(Date.now());
+        вчера.setDate(вчера.getDate() - 1);
+
+        await dbService.addIntake({ at: вчера.getTime(), kcal: 820, note: 'завтрак' });
         await ключТренера();
 
         await press('coach-reveal');

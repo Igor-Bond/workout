@@ -32,6 +32,7 @@ import { dbService } from '../services/db.js';
 import { athlete as ядро } from '../core/athlete.js';
 import { ai, KEY_SETTING } from '../services/ai.js';
 import { haptics } from '../core/haptics.js';
+import { plausible } from '../core/plausible.js';
 import { t } from '../core/i18n.js';
 import { app } from '../app.js';
 import { currentAthlete, ATHLETE_KEY } from './athlete.js';
@@ -234,9 +235,19 @@ async function сохранить() {
         && вес === замерИзБазы.weight
         && (талия > 0 ? талия : null) === замерИзБазы.waist;
 
-    if (Number.isFinite(вес) && вес > 0 && !тоЖе) {
-        await dbService.setBodyWeight({ weight: вес, waist: талия > 0 ? талия : undefined });
-        замерИзБазы = { weight: вес, waist: талия > 0 ? талия : null };
+    /*
+     * Опечатка в весе или талии точкой не становится (ДАН-18, Р-258).
+     *
+     * Здесь не переспрашивают: сохранение идёт при каждом «Далее» и каждом
+     * нажатии на чип, и окно с вопросом вставало бы между ними. Странное
+     * значение просто не пишется; вес можно внести позже, и там его спросят.
+     */
+    const странное = plausible.check({ weight: вес, waist: талия }).map((p) => p.field);
+    const талияЧестная = талия > 0 && !странное.includes('waist');
+
+    if (Number.isFinite(вес) && вес > 0 && !тоЖе && !странное.includes('weight')) {
+        await dbService.setBodyWeight({ weight: вес, waist: талияЧестная ? талия : undefined });
+        замерИзБазы = { weight: вес, waist: талияЧестная ? талия : null };
     }
 
     const ключ = String(ответы.key || '').trim();

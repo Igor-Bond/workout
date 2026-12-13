@@ -470,15 +470,26 @@ export const stats = {
         const sorted = [...entries].sort((a, b) => a.at - b.at);
         if (sorted.length === 0) return () => null;
 
+        /*
+         * Двоичный поиск вместо прохода по списку (ПРФ-04, Р-258): функция
+         * зовётся для каждого подхода, а на базе в шестнадцать тысяч подходов
+         * и тысячу взвешиваний проход давал шестнадцать миллионов сравнений на
+         * одну отрисовку главной. Ответ прежний: последнее взвешивание не
+         * позже момента, а до первого — первое.
+         */
         return (ts) => {
-            let found = null;
+            let от = 0;
+            let до = sorted.length;
 
-            for (const entry of sorted) {
-                if (entry.at > ts) break;
-                found = entry;
+            // Первая запись, которая позже момента
+            while (от < до) {
+                const середина = (от + до) >> 1;
+
+                if (sorted[середина].at > ts) до = середина;
+                else от = середина + 1;
             }
 
-            return (found || sorted[0]).weight;
+            return (от > 0 ? sorted[от - 1] : sorted[0]).weight;
         };
     },
 

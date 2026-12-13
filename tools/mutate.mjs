@@ -213,7 +213,33 @@ const МУТАНТЫ = {
     // Меню упражнения: удаление без подтверждения
     M77: ['js/modules/exercises.js', '    if (!ok) return;\n\n    try {\n        await dbService.deleteExercise', '    try {\n        await dbService.deleteExercise'],
     // Меню упражнения: объединение без подтверждения
-    M78: ['js/modules/exercises.js', '    if (!ok) return;\n\n    const result = await dbService.mergeExercises', '    const result = await dbService.mergeExercises']
+    M78: ['js/modules/exercises.js', '    if (!ok) return;\n\n    const result = await dbService.mergeExercises', '    const result = await dbService.mergeExercises'],
+
+    // Цифры и расчёты (П7, Р-258)
+    // Среднее съеденного снова считает сегодняшний недописанный день (ДАН-10)
+    M79: ['js/core/intake.js', 'for (let i = 1; i <= days; i++) {', 'for (let i = 0; i <= days; i++) {'],
+    // Окно среднего — шесть дней вместо семи
+    M80: ['js/core/intake.js', 'for (let i = 1; i <= days; i++) {', 'for (let i = 1; i < days; i++) {'],
+    // Подходы в профиле снова считают погашенные (ДАН-12)
+    M81: ['js/services/db.js', 'db.sets.filter(alive).count(),', 'db.sets.count(),'],
+    // Вес вне границ не переспрашивается (ДАН-18)
+    M82: ['js/core/plausible.js', "if (Number.isFinite(вес) && вне(вес, ВЕС)) найдено.push({ field: 'weight', value: вес });", ''],
+    // Пустая талия считается опечаткой
+    M83: ['js/core/plausible.js', 'талия !== 0 && ', ''],
+    // Окно веса пишет без вопроса
+    M84: ['js/modules/stats.js', '        if (!ok) return;\n    }\n\n    await dbService.setBodyWeight({ weight: values.weight', '    }\n\n    await dbService.setBodyWeight({ weight: values.weight'],
+    // Знакомство пишет странный вес
+    M85: ['js/modules/intro.js', " && !странное.includes('weight')) {", ') {'],
+    // Прибавка правит любое вхождение названия (ДАН-09)
+    M86: ['js/core/plan.js', 'if (!объём || !началоУпражнения(норма.slice(0, at))) {', 'if (!объём) {'],
+    // Упражнение после «+» не узнаётся как начало
+    M87: ['js/core/plan.js', 'if (/^\\s*$/.test(до) || /\\+\\s*$/.test(до)) return true;', 'if (/^\\s*$/.test(до)) return true;'],
+    // Упражнение после метки дня не узнаётся как начало
+    M88: ['js/core/plan.js', 'return !!метка && деньНедели(метка[1]) !== null;', 'return false;'],
+    // Двоичный поиск веса: граница «не позже» стала «строго раньше»
+    M89: ['js/core/stats.js', 'if (sorted[середина].at > ts) до = середина;', 'if (sorted[середина].at >= ts) до = середина;'],
+    // Двоичный поиск веса: до первого взвешивания ничего
+    M90: ['js/core/stats.js', 'return (от > 0 ? sorted[от - 1] : sorted[0]).weight;', 'return sorted[от - 1].weight;']
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);
