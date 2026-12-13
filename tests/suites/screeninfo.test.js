@@ -8,7 +8,7 @@
  */
 
 import { describe, it, equal, assert } from '../runner.js';
-import { screenInfo, watchWindow, windowLog } from '../../js/core/screeninfo.js';
+import { screenInfo, watchWindow, windowLog, paintProbe } from '../../js/core/screeninfo.js';
 import { dialog } from '../../js/core/dialog.js';
 import { press } from '../helpers/dom.js';
 
@@ -200,5 +200,62 @@ describe('Журнал перемен окна', () => {
         стоп();
         equal(windowLog(), []);
         equal(m.слушатели.size, 0, 'слушатели сняты');
+    });
+});
+
+describe('Проба «чья полоска снизу»', () => {
+    /** Страница с каркасом и цветом темы, чтобы пробе было что закрашивать. */
+    function страница() {
+        const meta = document.createElement('meta');
+        meta.setAttribute('name', 'theme-color');
+        meta.setAttribute('content', '#14110f');
+        document.head.appendChild(meta);
+
+        const shell = document.createElement('div');
+        shell.className = 'shell';
+        document.body.appendChild(shell);
+
+        return { meta, shell, убрать: () => { meta.remove(); shell.remove(); } };
+    }
+
+    it('сперва закрашивает страницу, потом чернит панель, потом возвращает всё как было', async () => {
+        const p = страница();
+        const былоRoot = document.documentElement.style.background;
+
+        try {
+            const ждём = paintProbe({ ms: 60 });
+
+            equal(document.documentElement.style.background.length > 0, true, 'фон страницы закрашен');
+            equal(p.shell.style.visibility, 'hidden', 'каркас убран, чтобы под ним был красный');
+            equal(p.meta.getAttribute('content'), '#e00000', 'цвет темы тоже');
+
+            await new Promise((r) => setTimeout(r, 90));
+
+            equal(p.shell.style.visibility, '', 'второй шаг: страница снова обычная');
+            equal(p.meta.getAttribute('content'), '#000000', 'второй шаг: панель чёрная');
+
+            await ждём;
+
+            equal(document.documentElement.style.background, былоRoot);
+            equal(p.shell.style.visibility, '');
+            equal(p.meta.getAttribute('content'), '#14110f', 'цвет темы вернулся прежним');
+        } finally {
+            p.убрать();
+        }
+    });
+
+    it('кнопка в профиле спрашивает, прежде чем закрасить экран', async () => {
+        const былоConfirm = dialog.confirm;
+        let спросили = null;
+        dialog.confirm = async (окно) => { спросили = окно; return false; };
+
+        try {
+            await press('edge-probe');
+        } finally {
+            dialog.confirm = былоConfirm;
+        }
+
+        assert(спросили, 'окно с вопросом открылось');
+        assert(спросили.text.includes('семь секунд'), 'сказано, на сколько станет красным');
     });
 });

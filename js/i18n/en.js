@@ -943,6 +943,8 @@ export const EN = {
     'верх': 'top',
     'видимая': 'visible',
     'клавиатура': 'keyboard',
+    'Проверка полосы снизу': 'Bottom strip check',
+    'Сначала семь секунд приложение будет красным, потом ещё семь — обычным, но с чёрной панелью системы. Сделайте снимок экрана в каждом из двух случаев и пришлите: по тонкой черте внизу видно, рисует её приложение или система и пропадает ли она на чёрной панели.': 'First the app turns red for seven seconds, then for another seven it looks normal but with a black system bar. Take a screenshot in each of the two cases and send them: the thin line at the bottom shows whether the app or the system draws it, and whether it disappears on a black bar.',
     'Система': 'System',
     'Режим окна': 'Window mode',
     'Тема системы': 'System theme',

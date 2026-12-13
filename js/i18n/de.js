@@ -883,6 +883,8 @@ export const DE = {
     'верх': 'oben',
     'видимая': 'sichtbar',
     'клавиатура': 'Tastatur',
+    'Проверка полосы снизу': 'Prüfung des unteren Streifens',
+    'Сначала семь секунд приложение будет красным, потом ещё семь — обычным, но с чёрной панелью системы. Сделайте снимок экрана в каждом из двух случаев и пришлите: по тонкой черте внизу видно, рисует её приложение или система и пропадает ли она на чёрной панели.': 'Zuerst ist die App sieben Sekunden lang rot, dann weitere sieben Sekunden normal, aber mit schwarzer Systemleiste. Mach in beiden Fällen einen Screenshot und schick sie: Die dünne Linie unten zeigt, ob die App oder das System sie zeichnet und ob sie auf der schwarzen Leiste verschwindet.',
     'Система': 'System',
     'Режим окна': 'Fenstermodus',
     'Тема системы': 'Systemdesign',

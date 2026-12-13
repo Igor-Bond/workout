@@ -151,3 +151,62 @@ export function watchWindow(win = window) {
 export function windowLog() {
     return журнал.map((запись) => ({ ...запись, окно: [...запись.окно] }));
 }
+
+/** Цвет первого шага пробы: ничем в приложении не используется, на снимке не спутать. */
+const ЦВЕТ_ПРОБЫ = '#e00000';
+
+/** Цвет второго шага: чёрная панель, чтобы увидеть, как на неё ляжет системная черта. */
+const ЦВЕТ_ПАНЕЛИ = '#000000';
+
+/**
+ * Проба «чья полоска снизу», два шага по семь секунд (Р-241).
+ *
+ * Снизу в установленном окне остаётся тонкая светлая черта на стыке приложения
+ * и системной панели. Рисует её страница или система, снаружи не сказать, а от
+ * ответа зависит, чинится ли она вообще: свою черту можно закрасить, чужую нет.
+ *
+ * Шаг первый: приложение закрашивает всё, до чего может дотянуться, — фон
+ * страницы, каркас и цвет темы. Что на снимке осталось светлым, принадлежит не
+ * странице. Шаг второй: страница снова обычная, но цвет темы чёрный — по
+ * догадке владельца, цвет черты зависит от цвета панели, и на чёрной она
+ * может исчезнуть. Цвет темы меняется на лету, без переустановки значка.
+ *
+ * Возвращает всё, как было, даже если ожидание прервали.
+ */
+export async function paintProbe({ ms = 7000, win = window } = {}) {
+    const doc = win.document;
+    const root = doc.documentElement;
+    const shell = doc.querySelector('.shell');
+    const meta = doc.querySelector('meta[name="theme-color"]');
+    const пауза = () => new Promise((r) => setTimeout(r, ms));
+
+    const было = {
+        root: root.style.background,
+        body: doc.body.style.background,
+        shell: shell ? shell.style.visibility : '',
+        meta: meta ? meta.getAttribute('content') : null
+    };
+
+    const вернутьСтраницу = () => {
+        root.style.background = было.root;
+        doc.body.style.background = было.body;
+        if (shell) shell.style.visibility = было.shell;
+    };
+
+    root.style.background = ЦВЕТ_ПРОБЫ;
+    doc.body.style.background = ЦВЕТ_ПРОБЫ;
+    if (shell) shell.style.visibility = 'hidden';
+    if (meta) meta.setAttribute('content', ЦВЕТ_ПРОБЫ);
+
+    try {
+        await пауза();
+
+        вернутьСтраницу();
+        if (meta) meta.setAttribute('content', ЦВЕТ_ПАНЕЛИ);
+
+        await пауза();
+    } finally {
+        вернутьСтраницу();
+        if (meta && было.meta !== null) meta.setAttribute('content', было.meta);
+    }
+}

@@ -11,7 +11,7 @@ import { config, MODES, appleMobile } from '../config.js';
 import { install } from '../core/install.js';
 import { updater } from '../core/updater.js';
 import { fullscreen } from '../core/fullscreen.js';
-import { screenInfo, windowLog } from '../core/screeninfo.js';
+import { screenInfo, windowLog, paintProbe } from '../core/screeninfo.js';
 import { voice } from '../core/voice.js';
 import { i18n, t } from '../core/i18n.js';
 import { format } from '../core/format.js';
@@ -449,6 +449,7 @@ export const profile = {
 
                 <button class="btn btn-ghost" data-action="check-update">${t('Проверить обновление')}</button>
                 <button class="btn btn-ghost" data-action="screen-info">${t('Сведения об экране')}</button>
+                <button class="btn btn-ghost" data-action="edge-probe">${t('Проверка полосы снизу')}</button>
                 <button class="btn btn-danger" data-action="reset-settings">${t('Сбросить настройки')}</button>
             </div>
         `;
@@ -901,6 +902,23 @@ actions.on('screen-info', async () => {
     if (перемены.length) строки.push('', `${t('Перемены окна')}:`, ...перемены);
 
     await dialog.alert({ title: t('Сведения об экране'), text: строки.join('\n'), lines: true });
+});
+
+/**
+ * Проба «чья полоска снизу» (Р-241): два шага по семь секунд: красный экран, потом чёрная панель.
+ * Снимок экрана в этот момент показывает, рисует тонкую светлую черту внизу
+ * страница или система.
+ */
+actions.on('edge-probe', async () => {
+    const ok = await dialog.confirm({
+        title: t('Проверка полосы снизу'),
+        text: t('Сначала семь секунд приложение будет красным, потом ещё семь — обычным, но с чёрной панелью системы. Сделайте снимок экрана в каждом из двух случаев и пришлите: по тонкой черте внизу видно, рисует её приложение или система и пропадает ли она на чёрной панели.'),
+        confirmText: t('Начать')
+    });
+
+    if (!ok) return;
+
+    await paintProbe();
 });
 
 actions.on('reset-settings', async () => {
