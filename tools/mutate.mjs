@@ -375,7 +375,15 @@ const МУТАНТЫ = {
     // Прошлая ступень не доезжает до тренировки
     M151: ["js/modules/home.js", "упражнение.step && typeof упражнение.stepWas === 'string'", "false"],
     // Карточка дня не знает о смене ступени
-    M152: ["js/modules/home.js", "const было = planCore.stepWas(план, у, Date.now());", "const было = null;"]
+    M152: ["js/modules/home.js", "const было = planCore.stepWas(план, у, Date.now());", "const было = null;"],
+
+    // Вопрос после закрытого упражнения «по одному» (Р-265)
+    // «Следующее упражнение» оставляет на закрытом
+    M153: ["js/modules/session.js", "        if (next) currentId = next.exerciseId;\n        app.render();\n        return;", "        app.render();\n        return;"],
+    // Вопрос после закрытого упражнения не задаётся
+    M154: ["js/modules/session.js", "(mode === 'linear' && justClosed && workout.plan.length > 1) ? 'exercise'", "(false && justClosed && workout.plan.length > 1) ? 'exercise'"],
+    // В круговом тоже спрашивает
+    M155: ["js/modules/session.js", "(mode === 'linear' && justClosed && workout.plan.length > 1) ? 'exercise'", "(justClosed && workout.plan.length > 1) ? 'exercise'"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

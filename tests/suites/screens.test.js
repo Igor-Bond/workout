@@ -8518,3 +8518,102 @@ describe('Ступень по плану: от строки до трениро�
         await dbService.finishWorkout(w.id);
     });
 });
+
+/**
+ * После закрытого упражнения в режиме «по одному» приложение спрашивает, что дальше (§12.1).
+ *
+ * Это единственная развилка по ходу тренировки, и ветка «Следующее упражнение» до
+ * сих пор не была покрыта ни одной проверкой (аудит, П11): сломайся она, и выбор
+ * «дальше по плану» молча оставлял бы человека на уже закрытом упражнении.
+ */
+describe('Выполнение: вопрос после закрытого упражнения', () => {
+
+    /** Тренировка из двух упражнений: у первого один подход, у второго два. */
+    async function двеЗадачи(порядок) {
+        const первое = await seed({ name: 'Отжимания', kind: 'reps' });
+        const второе = await dbService.createExercise({ name: 'Приседания', kind: 'reps' });
+
+        const w = await dbService.createWorkout({
+            type: 'Силовая',
+            plan: [
+                { exerciseId: первое.id, plannedSets: 1, targetReps: 10, skipped: false },
+                { exerciseId: второе.id, plannedSets: 2, targetReps: 15, skipped: false }
+            ]
+        });
+
+        if (порядок) await dbService.updateWorkout(w.id, { sequence: порядок });
+
+        return w;
+    }
+
+    /** Записать подход на экране и вернуть то, о чём спросило окно. */
+    async function закрытьПервое(ответ) {
+        const host = document.getElementById('screen');
+        const было = host.innerHTML;
+        const былоChoose = dialog.choose;
+        const спрошено = [];
+
+        dialog.choose = async (параметры) => { спрошено.push(параметры); return ответ; };
+
+        try {
+            host.innerHTML = await session.render();
+
+            const поле = document.getElementById('f-reps');
+            assert(поле, 'поле повторений на экране есть');
+            поле.value = '10';
+
+            await press('sess-done');
+            await пауза(400);
+        } finally {
+            dialog.choose = былоChoose;
+            host.innerHTML = было;
+        }
+
+        return спрошено;
+    }
+
+    const имяНаЭкране = async () => text((await screen(session)).querySelector('.sess-name'));
+
+    it('«по одному»: спрашивает, и «Следующее упражнение» уводит на второе', async () => {
+        const w = await двеЗадачи('linear');
+
+        try {
+            equal(await имяНаЭкране(), 'Отжимания', 'начинаем с первого');
+
+            const спрошено = await закрытьПервое('next');
+
+            equal(спрошено.length, 1, 'вопрос задан ровно один раз');
+            equal(спрошено[0].options.map((o) => o.value), ['continue', 'next', 'finish'],
+                'три выхода: ещё подход, дальше, закончить');
+
+            equal(await имяНаЭкране(), 'Приседания', 'выбрано «дальше» — экран на втором упражнении');
+        } finally {
+            await dbService.finishWorkout(w.id);
+        }
+    });
+
+    it('«Продолжить» оставляет на том же упражнении', async () => {
+        const w = await двеЗадачи('linear');
+
+        try {
+            await закрытьПервое('continue');
+
+            equal(await имяНаЭкране(), 'Отжимания', 'человек сказал «ещё подход» — остаёмся');
+        } finally {
+            await dbService.finishWorkout(w.id);
+        }
+    });
+
+    it('по кругу вопроса нет: приложение само ведёт дальше', async () => {
+        const w = await двеЗадачи('circuit');
+
+        try {
+            const спрошено = await закрытьПервое('next');
+
+            equal(спрошено.length, 0, 'круговой тем и хорош, что не прерывается вопросами');
+            equal(await имяНаЭкране(), 'Приседания');
+        } finally {
+            await dbService.finishWorkout(w.id);
+        }
+    });
+});
