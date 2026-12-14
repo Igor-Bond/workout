@@ -19,7 +19,7 @@
  * иначе у пользователей останется старый кэш.
  */
 
-const APP_VERSION = 'v340';
+const APP_VERSION = 'v341';
 
 // По префиксу активация отличает свои прежние кэши от кэшей соседей по
 // адресу — см. там
@@ -27,6 +27,20 @@ const CACHE_PREFIX = 'workout-';
 const CACHE_NAME = `${CACHE_PREFIX}${APP_VERSION}`;
 
 const NETWORK_TIMEOUT = 3000;
+
+/*
+ * Медленная сеть (ПРФ-01, Р-263).
+ *
+ * Запуск — цепочка из дюжины файлов, и каждый ждал сеть свои NETWORK_TIMEOUT, прежде
+ * чем отдать кэш: на связи, которая не обрывается, а еле дышит, «Загрузка…» длилась
+ * полминуты при полной копии в кэше. Первый же файл, не дождавшийся сети, объявляет её
+ * медленной на это время, и остальные файлы, лежащие в кэше, берутся оттуда сразу.
+ *
+ * Окно конечно: связь вернулась — следующий запуск снова идёт в сеть за свежим. Открывает
+ * его только таймаут. Обрыв связи совсем отказывает мгновенно, и ждать там нечего.
+ */
+const МЕДЛЕННАЯ_СЕТЬ_МС = 20000;
+let медленнаяДо = 0;
 
 const PRECACHE_URLS = [
     './',
@@ -306,6 +320,14 @@ self.addEventListener('message', (event) => {
 async function networkFirst(request, fallbackUrl) {
     const cache = await caches.open(CACHE_NAME);
 
+    // Сеть только что не ответила вовремя: не ждём её заново, если есть что отдать
+    if (Date.now() < медленнаяДо) {
+        const быстро = await cache.match(request)
+            || (fallbackUrl ? await cache.match(fallbackUrl) : null);
+
+        if (быстро) return быстро;
+    }
+
     try {
         const response = await Promise.race([
             fetch(request),
@@ -315,7 +337,9 @@ async function networkFirst(request, fallbackUrl) {
 
         if (response && response.ok) cache.put(request, response.clone());
         return response;
-    } catch {
+    } catch (e) {
+        if (e && e.message === 'timeout') медленнаяДо = Date.now() + МЕДЛЕННАЯ_СЕТЬ_МС;
+
         const cached = await cache.match(request)
             || (fallbackUrl ? await cache.match(fallbackUrl) : null);
 

@@ -51,10 +51,19 @@
         беда = беда || String((e.reason && e.reason.message) || e.reason || 'Отклонено без причины');
     });
 
-    setTimeout(function () {
-        var место = document.querySelector('#screen .loading');
-        if (!место) return;
-
+    /*
+     * Два срока, а не один (ПРФ-08, Р-263).
+     *
+     * На восьмой секунде сторож выносил приговор «не запустилось», хотя на слабой
+     * связи приложение просто ещё грузилось и через несколько секунд открывалось
+     * поверх этой надписи. Человек успевал поверить, что сломалось, и перезагрузить
+     * страницу, то есть начать загрузку заново.
+     *
+     * Теперь на восьмой секунде — «грузится медленно, подождите», если настоящей
+     * ошибки не поймано; приговор — на тридцатой. Пойманная ошибка не ждёт: если
+     * файл не загрузился или модуль упал, дальше ждать нечего.
+     */
+    var показатьПоломку = function (место) {
         место.className = 'boot-failed';
         место.textContent = '';
 
@@ -70,5 +79,25 @@
 
         if (беда) строка(беда, true);
         строка(navigator.userAgent, true);
+    };
+
+    setTimeout(function () {
+        var место = document.querySelector('#screen .loading');
+        if (!место) return;
+
+        if (беда) {
+            показатьПоломку(место);
+            return;
+        }
+
+        var p = document.createElement('p');
+        p.className = 'boot-quiet';
+        p.textContent = 'Загрузка идёт медленно, подождите… / Loading is slow, please wait…';
+        место.appendChild(p);
+
+        setTimeout(function () {
+            var ещё = document.querySelector('#screen .loading');
+            if (ещё) показатьПоломку(ещё);
+        }, 22000);
     }, 8000);
 })();
