@@ -354,6 +354,28 @@ const МУТАНТЫ = {
     M141: ['boot-watch.js', "'Загрузка идёт медленно, подождите… / Loading is slow, please wait…'", "'Приложение не запустилось. / The app did not start.'"],
     // Стили вдвое распухают сверх бюджета
     M142: ['css/style.css', '--radius:    10px;', '--radius:    10px; --балласт: ' + 'ы'.repeat(100000) + ';'],
+
+    // Ступень нагрузки в плане (Р-264)
+    // Скобка в конце строки больше не читается ступенью
+    M143: ["js/core/plan.js", "} else if (объём && внутри.trim()) {", "} else if (false && внутри.trim()) {"],
+    // Сравнение с прошлым разом всегда говорит «ступень новая»
+    M144: ["js/core/plan.js", "return (было.step || '') === упражнение.step ? null : (было.step || '');", "return false ? null : (было.step || '');"],
+    // «+» внутри скобок режет упражнение пополам
+    M145: ["js/core/plan.js", "else if (c === '+' && глубина === 0) {", "else if (c === '+') {"],
+    // Строка без ступени получает пустой ключ step
+    M146: ["js/modules/home.js", "...(упражнение.step ? { step: упражнение.step } : {}),", "step: упражнение.step,"],
+    // Новая ступень на экране выполнения не выделена
+    M147: ["js/modules/session.js", "typeof planItem.stepWas === 'string' ? ' is-new' : ''", "false ? ' is-new' : ''"],
+    // Описание дня теряет ступень
+    M148: ["js/core/plan.js", "const ступень = упражнение?.step ?", "const ступень = false ?"],
+    // Сравнение идёт с самим сегодняшним днём, а не с прошлым
+    M149: ["js/core/plan.js", "let день = addDays(startOfDay(at), -1)", "let день = addDays(startOfDay(at), 0)"],
+    // Без объёма скобка уходит из названия
+    M150: ["js/core/plan.js", "const объём = /\\d$/.test(текст);", "const объём = true;"],
+    // Прошлая ступень не доезжает до тренировки
+    M151: ["js/modules/home.js", "упражнение.step && typeof упражнение.stepWas === 'string'", "false"],
+    // Карточка дня не знает о смене ступени
+    M152: ["js/modules/home.js", "const было = planCore.stepWas(план, у, Date.now());", "const было = null;"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

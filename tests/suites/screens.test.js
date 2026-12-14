@@ -8401,3 +8401,120 @@ describe('Профиль и меню не заставляют ждать', () =
         }
     });
 });
+
+/**
+ * Ступень нагрузки доезжает от строки плана до экрана тренировки (Р-264).
+ *
+ * Прибавка у резиночного упражнения — это «возьми жёлтую поверх связки», и узнать
+ * её приходилось из таблицы вне приложения. Теперь ступень стоит в строке плана, а
+ * карточка дня и экран выполнения говорят, какая она и менялась ли с прошлого раза.
+ */
+describe('Ступень по плану: от строки до тренировки', () => {
+
+    const DAY = 86400000;
+
+    /** План, в котором сегодня — третья неделя и ступень сменилась. */
+    async function планСоСменой() {
+        const ex = await seed({ name: 'Bench', kind: 'weight' });
+        const now = Date.now();
+
+        for (const d of [21, 14, 7]) await workout(ex, [[10, 60]], { at: now - d * DAY });
+
+        const сегодня = new Date();
+        const понедельник = new Date(сегодня.getFullYear(), сегодня.getMonth(),
+            сегодня.getDate() - ((сегодня.getDay() + 6) % 7) - 14);
+        const день = ДНИ_НЕДЕЛИ[сегодня.getDay()];
+
+        const текст = [
+            `С ${датойПлана(понедельник.getTime())}, 8 недель`,
+            'Этап 1 (недели 1–2): на связке',
+            `${день} Bench 6 × 10 (связка) + Fly 3 × 12`,
+            'Этап 2 (недели 3–8): с жёлтой',
+            `${день} Bench 6 × 10 (связка + жёлтая) + Fly 3 × 12`
+        ].join('\n');
+
+        await dbService.createExercise({ name: 'Fly', kind: 'weight' });
+        await dbService.setSetting('plan', { ...planCore.parse(текст), text: текст });
+
+        return ex;
+    }
+
+    it('карточка дня называет ступени и новую из них', async () => {
+        await планСоСменой();
+
+        const вид = await screen(home);
+        const карточка = вид.querySelector('[data-action="today-start"]');
+
+        assert(карточка, 'карточка «сегодня по плану» на месте');
+
+        const строки = JSON.parse(карточка.dataset.day);
+
+        equal(строки[0].step, 'связка + жёлтая');
+        equal(строки[0].stepWas, 'связка', 'прошлая ступень едет на самой карточке');
+        equal(Object.keys(строки[1]).includes('step'), false, 'у упражнения без ступени ключа нет вовсе');
+        equal(Object.keys(строки[1]).includes('stepWas'), false);
+
+        assert(has(карточка, 'связка + жёлтая'), 'ступень названа словами');
+        assert(has(карточка, 'Новая ступень'), 'смена названа отдельной строкой');
+        assert(has(карточка, 'была: связка'), 'и сказано, какой она была');
+
+        await dbService.setSetting('plan', null);
+    });
+
+    it('тренировка хранит ступень, а экран выполнения её показывает', async () => {
+        await планСоСменой();
+
+        const карточка = (await screen(home)).querySelector('[data-action="today-start"]');
+        const ушли = location.hash;
+
+        await press('today-start', { ...карточка.dataset });
+
+        const начатая = await dbService.getActiveWorkout();
+        const строка = начатая.plan[0];
+
+        equal(строка.step, 'связка + жёлтая');
+        equal(строка.stepWas, 'связка');
+        equal(Object.keys(начатая.plan[1]).includes('step'), false, 'без ступени — без ключа: undefined облако не переносит');
+
+        const вид = await screen(session);
+        const подпись = вид.querySelector('.sess-step');
+
+        assert(подпись, 'у упражнения со ступенью есть строка на экране выполнения');
+        assert(has(подпись, 'связка + жёлтая'));
+        assert(has(подпись, 'была: связка'));
+        assert(подпись.classList.contains('is-new'), 'новая ступень выделена');
+
+        location.hash = ушли;
+        await dbService.finishWorkout(начатая.id);
+        await dbService.setSetting('plan', null);
+    });
+
+    it('без смены ступень названа, но не выделена', async () => {
+        const ex = await seed({ name: 'Bench', kind: 'weight' });
+        const w = await dbService.createWorkout({
+            type: 'Силовая',
+            plan: [{ exerciseId: ex.id, plannedSets: 3, targetReps: 10, skipped: false, step: 'жёлтая' }]
+        });
+
+        const подпись = (await screen(session)).querySelector('.sess-step');
+
+        assert(подпись, 'строка есть');
+        assert(has(подпись, 'жёлтая'));
+        assert(!подпись.classList.contains('is-new'), 'прежняя ступень не кричит о прибавке');
+        assert(!has(подпись, 'была'), 'сравнивать не с чем — «была» не пишется');
+
+        await dbService.finishWorkout(w.id);
+    });
+
+    it('у упражнения без ступени строки нет', async () => {
+        const ex = await seed({ name: 'Bench', kind: 'weight' });
+        const w = await dbService.createWorkout({
+            type: 'Силовая',
+            plan: [{ exerciseId: ex.id, plannedSets: 3, targetReps: 10, skipped: false }]
+        });
+
+        equal((await screen(session)).querySelector('.sess-step'), null);
+
+        await dbService.finishWorkout(w.id);
+    });
+});

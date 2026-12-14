@@ -1142,6 +1142,10 @@ button.ex-main:active .ex-name { color: var(--accent); }
 
 .sess-set { font-size: 0.875rem; color: var(--accent); margin-bottom: 10px; }
 
+/* Ступень нагрузки из плана (Р-264): новая — цветом и весом, прежняя — спокойно */
+.sess-step { font-size: 0.875rem; color: var(--text-dim); margin: -4px 0 10px; }
+.sess-step.is-new { color: var(--accent); font-weight: 600; }
+
 /*
  * Селектор начинается с input не для красоты: правило input[type=number]
  * выше по весу, чем один класс, и без уточнения поле растянулось бы на всю
