@@ -7,6 +7,7 @@
 экран как приложение.
 
 Полное описание — [docs/SPEC.md](docs/SPEC.md).
+Устройство и как добавить экран — [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 Что уже сделано — [docs/STATUS.md](docs/STATUS.md).
 Чем оно было прежде и почему поменяли — [docs/DECISIONS.md](docs/DECISIONS.md).
 Разбор и что стоит починить — [docs/AUDIT.md](docs/AUDIT.md).
@@ -55,8 +56,10 @@ powershell -ExecutionPolicy Bypass -File tools/serve.ps1
 ```
 
 Затем открыть `http://localhost:4173`. Порт меняется ключом `-Port`.
-Node в проекте не используется, но если он установлен, подойдёт и
-`npx serve .`.
+
+Само приложение не использует Node: ни сборки, ни пакетов. Node нужен только проверкам
+из терминала (`tools/ci-tests.mjs`, `tools/mutate.mjs`) и CI на GitHub Actions; если он
+установлен, вместо `serve.ps1` подойдёт и `npx serve .`.
 
 ## Проверки
 
@@ -100,6 +103,8 @@ tests/              проверки логики, запускаются в б�
 tools/serve.ps1     локальный сервер для разработки
 tools/make-icons.ps1 генерация иконок, включая maskable
 tools/check-precache.ps1  сверка списка офлайн-файлов с деревом проекта
+tools/ci-tests.mjs  прогон проверок настоящим браузером из терминала и в CI
+tools/mutate.mjs    мутационная проверка: портит код по таблице, проверки обязаны покраснеть
 tools/export-v1.html  выгрузка истории версии 1 из другого браузера
 ```
 

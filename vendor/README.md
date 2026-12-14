@@ -7,10 +7,26 @@
 | Файл | Версия | Источник |
 |---|---|---|
 | `dexie.min.js` | 4.0.10 | `https://unpkg.com/dexie@4.0.10/dist/dexie.min.mjs` |
+| `firebase/firebase-app.js` | 12.18.0 | Firebase SDK, ESM-сборка для браузера (`firebasejs/12.18.0/firebase-app.js` на gstatic.com) |
+| `firebase/firebase-auth.js` | 12.18.0 | то же, `firebase-auth.js` |
+| `firebase/firebase-firestore.js` | 12.18.0 | то же, `firebase-firestore.js` |
+
+## Firebase SDK
+
+Три файла одной версии, **12.18.0**: её видно в тексте `firebase-app.js` (константа
+`version`). Менять их по одному нельзя: `firebase-auth.js` и
+`firebase-firestore.js` собраны под свой `firebase-app.js` и импортируют его.
+Подгружаются лениво, при первом входе или отправке отзыва (`js/services/auth.js`,
+`js/services/feedback.js`), поэтому офлайн приложение запускается и без них, но вход
+и обмен без сети недоступны. Файлы не правились.
+
+Обновление: скачать все три файла одной версии с gstatic.com, сменить версию в этой
+таблице, поднять `APP_VERSION` в `sw.js`, прогнать проверки и войти под аккаунтом на
+живом адресе — тест входа в Google без браузера не проверишь.
 
 ## Изменения относительно оригинала
 
-**Dexie:** используется ESM-сборка (в источнике `dexie.min.mjs`),
+**Dexie** (изменён): используется ESM-сборка (в источнике `dexie.min.mjs`),
 переименованная в `dexie.min.js`. Не всякий хостинг отдаёт `.mjs` с
 правильным Content-Type, а при неверном типе импорт модуля падает и
 приложение не запускается. Ссылка на sourcemap убрана, чтобы не ловить 404

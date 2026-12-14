@@ -89,3 +89,72 @@ describe('ТЗ и журнал решений', () => {
         assert(/Safari/.test(readme), 'в README сказано, что с Safari');
     });
 });
+
+/*
+ * Описание для нового разработчика не врёт (ПРО-15, ПРО-16, Р-262).
+ *
+ * Описание, которое никто не проверяет, стареет молча: README обещал «Node в
+ * проекте не используется» при CI на Node, а на вопрос «как добавить экран»
+ * приходилось отвечать, читая историю коммитов, потому что экран — это
+ * пять мест, а не одно. Здесь проверяется то, что сверяется машиной: каждый
+ * файл, названный в описании, существует, а каждая ссылка ведёт куда-то.
+ */
+describe('Описание для нового разработчика', () => {
+
+    /** Все пути вида `js/…`, `tests/…`, `tools/…` в обратных кавычках. */
+    const пути = (текст) => [...new Set([...текст.matchAll(/`((?:js|tests|tools|docs|css|vendor)\/[A-Za-z0-9_./-]+\.[a-z0-9]+)`/g)].map((m) => m[1]))];
+
+    it('сквозное описание существует и называет все места, куда входит новый экран', async () => {
+        const текст = await читать('docs/ARCHITECTURE.md');
+
+        assert(текст.length > 2000, 'описание не пустое');
+
+        for (const место of ['js/app.js', 'sw.js', 'tests/suites/lang-coverage.test.js', 'index.html', 'docs/SPEC.md']) {
+            assert(текст.includes(место), `в описании «как добавить экран» нет места: ${место}`);
+        }
+    });
+
+    it('каждый файл, названный в описании и в README, существует', async () => {
+        const нет = [];
+
+        for (const документ of ['README.md', 'docs/ARCHITECTURE.md']) {
+            for (const путь of пути(await читать(документ))) {
+                const ответ = await fetch(`../${путь}`, { cache: 'no-store' });
+
+                if (!ответ.ok) нет.push(`${документ}: ${путь}`);
+            }
+        }
+
+        assert(нет.length === 0, `названы несуществующие файлы:\n${нет.join('\n')}`);
+    });
+
+    it('ссылки README на документы ведут на существующие файлы', async () => {
+        const readme = await читать('README.md');
+        const нет = [];
+
+        for (const m of readme.matchAll(/\]\((docs\/[A-Za-z0-9_.-]+\.md)[#)]/g)) {
+            const ответ = await fetch(`../${m[1]}`, { cache: 'no-store' });
+
+            if (!ответ.ok) нет.push(m[1]);
+        }
+
+        assert(нет.length === 0, `ссылки в никуда: ${нет.join(', ')}`);
+    });
+
+    it('README не говорит, что Node в проекте не используется', async () => {
+        const readme = await читать('README.md');
+
+        assert(!/Node в проекте не используется/.test(readme),
+            'Node нужен CI и проверкам из терминала: README должен так и сказать');
+    });
+
+    it('vendor/README.md называет все три файла Firebase и их версию', async () => {
+        const vendor = await читать('vendor/README.md');
+
+        for (const файл of ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js']) {
+            assert(vendor.includes(файл), `в vendor/README.md нет файла: ${файл}`);
+        }
+
+        assert(/12\.18\.0/.test(vendor), 'в vendor/README.md нет версии Firebase SDK');
+    });
+});

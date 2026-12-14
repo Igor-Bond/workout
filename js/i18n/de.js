@@ -29,8 +29,8 @@ export const DE = {
     'Готово': 'Fertig',
     'Ничего не найдено': 'Nichts gefunden',
     'Поиск': 'Suche',
-    'Не удалось открыть раздел. Подробности в консоли.':
-        'Dieser Bereich konnte nicht geöffnet werden. Details in der Konsole.',
+    'Не удалось открыть раздел. Причина записана в журнал ошибок: Профиль → Журнал ошибок.':
+        'Dieser Bereich konnte nicht geöffnet werden. Der Grund steht im Fehlerprotokoll: Profil → Fehlerprotokoll.',
 
     // Единицы и подписи величин
     'кг': 'kg',

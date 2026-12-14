@@ -323,7 +323,21 @@ const МУТАНТЫ = {
     // Сторож: не загрузившийся файл не называется
     M128: ['boot-watch.js', "var цель = e.target && e.target !== window ? (e.target.src || e.target.href || '') : '';", "var цель = '';"],
     // Сторож: обещание без причины снова даёт «undefined»
-    M129: ['boot-watch.js', " || 'Отклонено без причины'", '']
+    M129: ['boot-watch.js', " || 'Отклонено без причины'", ''],
+
+    // Сопровождение (П11, Р-262)
+    // Ошибка отрисовки экрана не пишется в журнал
+    M130: ['js/app.js', '            journal.add(e, `[Экран] ${route.name}`);\n', ''],
+    // На экране снова просят открыть консоль
+    M131: ['js/app.js', "i18n.t('Не удалось открыть раздел. Причина записана в журнал ошибок: Профиль → Журнал ошибок.')", "i18n.t('Не удалось открыть раздел. Подробности в консоли.')"],
+    // Сверка версий не запускается
+    M132: ['.github/workflows/tests.yml', 'node tools/check-version-bump.mjs "$BASE"', 'echo "$BASE"'],
+    // Сверке версий нечем сравнивать: история не берётся целиком
+    M133: ['.github/workflows/tests.yml', 'fetch-depth: 0', 'fetch-depth: 1'],
+    // README снова обещает «без Node»
+    M134: ['README.md', 'Само приложение не использует Node', 'Node в проекте не используется'],
+    // В описании нет места, куда входит новый экран
+    M135: ['docs/ARCHITECTURE.md', '`tests/suites/lang-coverage.test.js` и', 'тесты и']
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

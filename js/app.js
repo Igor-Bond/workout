@@ -10,6 +10,7 @@
 import { ui } from './core/ui.js';
 import { install } from './core/install.js';
 import { i18n, t } from './core/i18n.js';
+import { journal } from './core/journal.js';
 
 import { home } from './modules/home.js';
 import { templates } from './modules/templates.js';
@@ -232,12 +233,15 @@ export const app = {
             clearTimeout(ожидание);
             console.error(`[Экран] Ошибка отрисовки «${route.name}»:`, e);
 
+            // В журнал, а не только в консоль: на телефоне консоли нет (КОД-09, Р-262)
+            journal.add(e, `[Экран] ${route.name}`);
+
             // Ошибка устаревшей отрисовки новый экран не затирает
             if (моя !== поколение) return;
 
             host.innerHTML = ui.html`
                 <div class="card">
-                    <div class="empty-note">${i18n.t('Не удалось открыть раздел. Подробности в консоли.')}</div>
+                    <div class="empty-note">${i18n.t('Не удалось открыть раздел. Причина записана в журнал ошибок: Профиль → Журнал ошибок.')}</div>
                 </div>
             `;
         }

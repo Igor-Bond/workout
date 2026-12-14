@@ -30,8 +30,8 @@ export const EN = {
     'Готово': 'Done',
     'Ничего не найдено': 'Nothing found',
     'Поиск': 'Search',
-    'Не удалось открыть раздел. Подробности в консоли.':
-        'Could not open this section. Details are in the console.',
+    'Не удалось открыть раздел. Причина записана в журнал ошибок: Профиль → Журнал ошибок.':
+        'Could not open this section. The reason is saved in the error log: Profile → Error log.',
 
     // Единицы и подписи величин
     'кг': 'kg',

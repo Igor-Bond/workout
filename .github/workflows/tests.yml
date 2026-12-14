@@ -48,11 +48,34 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      # Вся история, а не последний коммит: сверке версий нужна основа, с которой сравнивать
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: '22'
+
+      # Тронули файлы приложения и не подняли VERSION и APP_VERSION — красная сборка:
+      # без нового APP_VERSION у людей остаётся старый кэш (ПРО-14, Р-262). Основа —
+      # то, что было до этого пуша или в ветке, в которую просятся; на первом пуше ветки
+      # и после принудительного основы нет, и сверка честно говорит, что пропущена
+      - name: Версии подняты
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          node tools/check-version-bump.selftest.mjs
+          BASE=""
+          if [ "$EVENT" = "pull_request" ]; then BASE="origin/$BASE_REF"; fi
+          if [ "$EVENT" = "push" ]; then BASE="$BEFORE"; fi
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            node tools/check-version-bump.mjs "$BASE"
+          else
+            echo "Основы для сравнения нет, сверка версий пропущена"
+          fi
 
       # --no-save: package.json в проекте нет и заводить его незачем
       - name: Поставить браузер
