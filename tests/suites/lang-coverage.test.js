@@ -44,6 +44,7 @@ import { program } from '../../js/modules/program.js';
 import { watch } from '../../js/modules/watch.js';
 import { planner } from '../../js/modules/planner.js';
 import { athleteScreen } from '../../js/modules/athlete.js';
+import { inventoryScreen } from '../../js/modules/inventory.js';
 import { coach } from '../../js/modules/coach.js';
 
 /** Экраны, которые обязаны переводиться целиком. */
@@ -64,6 +65,7 @@ const SCREENS = [
     ['Часы', watch],
     ['План тренировок', planner],
     ['О себе', athleteScreen],
+    ['Инвентарь', inventoryScreen],
     ['Тренер', coach]
 ];
 

@@ -383,7 +383,58 @@ const МУТАНТЫ = {
     // Вопрос после закрытого упражнения не задаётся
     M154: ["js/modules/session.js", "(mode === 'linear' && justClosed && workout.plan.length > 1) ? 'exercise'", "(false && justClosed && workout.plan.length > 1) ? 'exercise'"],
     // В круговом тоже спрашивает
-    M155: ["js/modules/session.js", "(mode === 'linear' && justClosed && workout.plan.length > 1) ? 'exercise'", "(justClosed && workout.plan.length > 1) ? 'exercise'"]
+    M155: ["js/modules/session.js", "(mode === 'linear' && justClosed && workout.plan.length > 1) ? 'exercise'", "(justClosed && workout.plan.length > 1) ? 'exercise'"],
+
+    // Инвентарь не едет в облако и в копию
+    M156: ["js/core/merge.js", "'goals', 'inventory',", "'goals',"],
+
+    // Счёт штук уходит ниже нуля
+    M157: ["js/core/inventory.js", "return Math.min(Math.max(n, 0), потолок);", "return Math.min(n, потолок);"],
+
+    // Набор жалуется на нехватку, когда частей ровно столько, сколько есть
+    M158: ["js/core/inventory.js", ".filter(({ item, need }) => item && need > item.total)", ".filter(({ item, need }) => item && need >= item.total)"],
+
+    // Пустой набор выдаёт вес за известный
+    M159: ["js/core/inventory.js", "let complete = (набор?.parts || []).length > 0;", "let complete = true;"],
+
+    // Часть без веса не мешает выдать сумму за вес набора
+    M160: ["js/core/inventory.js", "            else complete = false;", "            else complete = complete;"],
+
+    // Удалённый предмет остаётся в наборах
+    M161: ["js/core/inventory.js", "parts: b.parts.filter((p) => p.item !== id) }))", "parts: b.parts }))"],
+
+    // Резинки по цветам: замкнутая того же цвета считается трубчатой
+    M162: ["js/core/inventory.js", ".filter((i) => i.kind === 'tube').map((i) => i.color));", ".map((i) => i.color));"],
+
+    // В набор можно положить больше штук, чем есть
+    M163: ["js/modules/inventory.js", "Math.min(Math.max(Math.round(ответ[`part-${n}`]) || 0, 0), item.total)", "Math.max(Math.round(ответ[`part-${n}`]) || 0, 0)"],
+
+    // Пустое поле килограммов читается нулём
+    M164: ["js/modules/inventory.js", "return текст === '' ? null : Number(текст);", "return Number(текст);"],
+
+    // Запятая в килограммах не принимается
+    M165: ["js/modules/inventory.js", "String(value ?? '').trim().replace(',', '.')", "String(value ?? '').trim()"],
+
+    // Сводка тренеру пишет дробь запятой на любом языке
+    M166: ["js/services/dossier.js", "number: format.plain", "number: undefined"],
+
+    // Предмет удаляется без согласия
+    M167: ["js/modules/inventory.js", "if (ok) await сохранить(inventory.remove(inv, item.id));", "await сохранить(inventory.remove(inv, item.id));"],
+
+    // Набор молчит о нехватке
+    M168: ["js/modules/inventory.js", "const нехватка = inventory.short(inv, набор);", "const нехватка = [];"],
+
+    // Совпавший номер предмета не заменяется
+    M169: ["js/core/inventory.js", "const id = typeof сырой.id === 'string' && сырой.id && !занятые.has(сырой.id)", "const id = typeof сырой.id === 'string' && сырой.id"],
+
+    // Потолок штук снят
+    M170: ["js/core/inventory.js", "total: целое(сырой.total, 1, LIMITS.total),", "total: целое(сырой.total, 1, Infinity),"],
+
+    // Кнопка «−» увеличивает
+    M171: ["js/modules/inventory.js", "el.dataset.id, Number(el.dataset.delta)));", "el.dataset.id, 1));"],
+
+    // Кнопка в «О себе» ведёт не на инвентарь
+    M172: ["js/modules/athlete.js", "data-screen=\"inventory\">${t('Предметы и наборы')}", "data-screen=\"athlete\">${t('Предметы и наборы')}"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

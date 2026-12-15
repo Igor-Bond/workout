@@ -37,6 +37,7 @@ import { surveyScreen } from '../../js/modules/survey.js';
 import { planner, putDraft, PLAN_KEY } from '../../js/modules/planner.js';
 import { ATHLETE_KEY, setGoal, GOALS_KEY } from '../../js/modules/athlete.js';
 import { athleteScreen } from '../../js/modules/athlete.js';
+import { inventoryScreen } from '../../js/modules/inventory.js';
 import { coach } from '../../js/modules/coach.js';
 import { intro } from '../../js/modules/intro.js';
 import { program } from '../../js/modules/program.js';
@@ -5125,7 +5126,8 @@ describe('Кнопки и обработчики', () => {
         // Пять экранов, которых в обходах не было вовсе (Р-199): ни мёртвая
         // кнопка, ни безымянный значок на них не ловились
         ['о себе', athleteScreen], ['тренер', coach], ['знакомство', intro],
-        ['программа и тренер', program], ['сводка', report]
+        ['программа и тренер', program], ['сводка', report],
+        ['инвентарь', inventoryScreen]
     ];
 
     /*

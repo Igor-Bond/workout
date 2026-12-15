@@ -19,11 +19,13 @@ import { report } from '../core/report.js';
 import { estimate } from '../core/estimate.js';
 import { isBackground } from '../core/rhythm.js';
 import { athlete } from '../core/athlete.js';
+import { inventory } from '../core/inventory.js';
 import { planJournal } from '../core/journal-plan.js';
 import { dates } from '../core/dates.js';
 import { format } from '../core/format.js';
 import { t } from '../core/i18n.js';
 import { currentAthlete, currentGoals } from '../modules/athlete.js';
+import { currentInventory, colorLabels, kindLabels } from '../modules/inventory.js';
 import { recoveryLines } from '../modules/watch.js';
 import { currentJournal, currentPlan } from '../modules/planner.js';
 import { plan as planCore } from '../core/plan.js';
@@ -53,7 +55,7 @@ export function местоВПрограмме(план, now = Date.now()) {
  * человека (§60).
  */
 export async function сводкаДела({ withRequest = true, now = Date.now() } = {}) {
-    const [entries, sets, exerciseList, weights, профиль, ход, питание, восстановление, журнал, план, цели] = await Promise.all([
+    const [entries, sets, exerciseList, weights, профиль, ход, питание, восстановление, журнал, план, цели, предметы] = await Promise.all([
         dbService.listWorkoutSummaries(),
         dbService.allSets(),
         dbService.listExercises({ includeArchived: true }),
@@ -64,7 +66,8 @@ export async function сводкаДела({ withRequest = true, now = Date.now(
         recoveryLines(),
         currentJournal(),
         currentPlan(),
-        currentGoals()
+        currentGoals(),
+        currentInventory()
     ]);
 
     return report.build({
@@ -118,7 +121,7 @@ export async function сводкаДела({ withRequest = true, now = Date.now(
 
         // Профиль складывается в строки здесь: ядро не переводит и за
         // названиями упражнений в базу не ходит (§58)
-        profile: athlete.describe(
+        profile: [...athlete.describe(
             профиль,
             new Map(exerciseList.map((e) => [e.id, e.name])),
             {
@@ -135,6 +138,14 @@ export async function сводкаДела({ withRequest = true, now = Date.now(
                 exclude: t('нельзя'),
                 prefer: t('взамен')
             }
-        )
+        ),
+
+        /*
+         * Предметы и наборы следом за словами об инвентаре (Р-266): слова
+         * говорят «резинки», строки ниже — какие, сколько и как весят.
+         */
+        ...inventory.describe(предметы, {
+            ...kindLabels(), bundles: t('Наборы'), kg: t('кг'), colors: colorLabels(), number: format.plain
+        })]
     });
 }

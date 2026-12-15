@@ -3337,6 +3337,113 @@ button.ex-name:active { color: var(--accent); }
 .chip.is-removable { padding-right: 8px; }
 
 /*
+ * Инвентарь (§69, Р-266).
+ *
+ * Строка предмета — точка цвета, название (оно же кнопка «изменить») и счёт
+ * «− всего N ＋». Цвет точки только подсказка: название стоит рядом всегда, и
+ * тот, кто цвета не различает, не теряет ничего. Кнопки счёта по сорок четыре
+ * точки: счёт правят стоя среди резинок, а не за столом.
+ *
+ * Название может не поместиться, а счёт обязан: сжимается название, а не
+ * кнопки, и перенос — внутри него.
+ */
+.gear-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 0;
+    border-top: 1px solid var(--line);
+}
+
+.gear-row:first-of-type { border-top: none; }
+
+.gear-dot {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: var(--gear, transparent);
+}
+
+.gear-yellow { --gear: #e8c030; }
+.gear-orange { --gear: #f08a2c; }
+.gear-red    { --gear: #d9473a; }
+.gear-pink   { --gear: #e07aa8; }
+.gear-purple { --gear: #a87fd1; }
+.gear-blue   { --gear: #4a86d0; }
+.gear-green  { --gear: #5aa05a; }
+.gear-gray   { --gear: #8a8a8a; }
+.gear-black  { --gear: #2b2b2b; }
+.gear-white  { --gear: #e6d8bd; }
+
+/* Без цвета — пустое кольцо: вес и «другое» цветом не различают */
+.gear-none { border-style: dashed; border-color: var(--field-line); }
+
+.gear-name {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 1rem;
+    text-align: left;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.gear-kg { font-size: 0.75rem; color: var(--text-dim); }
+
+.gear-count {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.gear-total {
+    min-width: 58px;
+    text-align: center;
+    font-size: 0.8125rem;
+    color: var(--text-dim);
+}
+
+.gear-step {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.gear-step:active { border-color: var(--accent); color: var(--accent); }
+
+/* Состав набора: точки и названия в строку, с переносом */
+.gear-parts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin: 4px 0 6px;
+    font-size: 0.875rem;
+}
+
+.gear-part { display: inline-flex; align-items: center; gap: 6px; }
+
+/*
  * Запас в подходе (§59).
  *
  * Ряд стоит на виду, а не под «Ещё…»: он и есть то, ради чего затевалось

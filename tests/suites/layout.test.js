@@ -37,6 +37,8 @@ import { templates } from '../../js/modules/templates.js';
 import { profile } from '../../js/modules/profile.js';
 import { auth } from '../../js/services/auth.js';
 import { athleteScreen } from '../../js/modules/athlete.js';
+import { inventoryScreen, INVENTORY_KEY } from '../../js/modules/inventory.js';
+import { inventory } from '../../js/core/inventory.js';
 import { calendar } from '../../js/modules/calendar.js';
 import { coach } from '../../js/modules/coach.js';
 import { exercise } from '../../js/modules/exercise.js';
@@ -165,6 +167,34 @@ describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
         await dbService.setSetting(ICU_STEPS_GOAL, 12000);
 
         await проверить(athleteScreen);
+    });
+
+    /*
+     * Инвентарь (Р-266): длинное название не должно оттеснять счёт «− всего N ＋»
+     * за край — сжимается название, а не кнопки; три цвета в строке состава
+     * набора переносятся.
+     */
+    it('инвентарь с длинным названием и набором', async () => {
+        await seed();
+
+        let inv = inventory.add(null, { kind: 'weight', name: 'Гиря чугунная с резиновым основанием для упражнений дома', color: '', total: 12, kg: 16 }, 1).inventory;
+
+        for (const color of ['yellow', 'red', 'green', 'blue', 'black']) {
+            inv = inventory.add(inv, { kind: 'tube', color, total: 2, kg: 2.5 }, 2).inventory;
+        }
+
+        inv = inventory.addBundle(inv, {
+            name: 'Связка из четырёх резинок для упражнений на плечи и спину',
+            parts: inv.items.map((i) => ({ item: i.id, count: 1 }))
+        }, 3).inventory;
+
+        await dbService.setSetting(INVENTORY_KEY, inv);
+
+        try {
+            await проверить(inventoryScreen);
+        } finally {
+            await dbService.setSetting(INVENTORY_KEY, null);
+        }
     });
 
     /*
