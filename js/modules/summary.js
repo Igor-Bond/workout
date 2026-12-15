@@ -15,6 +15,8 @@ import { progress } from '../core/progress.js';
 import { расхождения, observations } from '../services/howgoing.js';
 import { currentPlan } from './planner.js';
 import { engine } from '../core/engine.js';
+import { inventory } from '../core/inventory.js';
+import { currentInventory, colorLabels } from './inventory.js';
 import { records } from '../core/records.js';
 import { kindFields } from '../core/kinds.js';
 import { format } from '../core/format.js';
@@ -149,8 +151,40 @@ function setRow(set, recordId, kind, columns) {
     `;
 }
 
-function block(b, note) {
+/**
+ * Резинки подходов упражнения одной строкой (Р-267).
+ *
+ * Одинаковые подряд сливаются: «Резинка: связка + жёлтая», если она одна на все
+ * подходы, и «1–2: связка + жёлтая; 3: связка» — если менялась. Подходы без резинки
+ * (до того, как завели инвентарь, или с выбором «без резинки») в списке стоят прочерком,
+ * а если резинки нет ни в одном, строки нет вовсе.
+ */
+function резинкиБлока(sets, inv) {
+    const группы = [];
+
+    for (const set of sets) {
+        const gear = inventory.cleanGear(set.gear);
+        const последняя = группы[группы.length - 1];
+
+        if (последняя && inventory.sameGear(последняя.gear, gear)) последняя.до = set.setNumber;
+        else группы.push({ gear, от: set.setNumber, до: set.setNumber });
+    }
+
+    if (!группы.some((g) => g.gear.length)) return '';
+
+    const назвать = (gear) => inventory.describeGear(inv, gear, colorLabels()) || '—';
+
+    if (группы.length === 1) return t('Резинка: {что}', { что: назвать(группы[0].gear) });
+
+    return t('Резинка по подходам: {что}', {
+        что: группы.map((g) => `${g.от === g.до ? g.от : `${g.от}–${g.до}`}: ${назвать(g.gear)}`).join('; ')
+    });
+}
+
+function block(b, note, inv) {
     const columns = columnsOf(b);
+
+    const резинки = резинкиБлока(b.sets, inv);
 
     const line = [
         format.count(b.sets.length, format.WORDS.set),
@@ -174,6 +208,8 @@ function block(b, note) {
                 </button>
                 <span class="sub">${line}</span>
             </div>
+
+            ${резинки ? ui.html`<div class="ex-gear">${резинки}</div>` : ''}
 
             ${b.record ? ui.html`
                 <div class="record-line">★ ${t('Новый рекорд: {результат}', { результат: records.describe(b.record, b.kind) })}</div>
@@ -278,6 +314,7 @@ export const summary = {
         ]);
 
         const exercises = Object.fromEntries(list.map((e) => [e.id, e]));
+        const предметы = await currentInventory();
 
         // Занятие с часов, отвечающее этой тренировке (§62.2): сопоставляется
         // по времени — названия у часов и у приложения совпасть не могут
@@ -363,7 +400,7 @@ export const summary = {
             ` : ''}
 
             ${blocks.length
-                ? blocks.map((b) => block(b, notes[b.exerciseId]))
+                ? blocks.map((b) => block(b, notes[b.exerciseId], предметы))
                 : ui.empty(t('Ни одного подхода не записано.'))}
 
             <div class="card">

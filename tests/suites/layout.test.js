@@ -18,7 +18,7 @@
 
 import { describe, it, assert, equal } from '../runner.js';
 import { наТелефоне, самопроверка, опустить, докРамы, ТЕЛЕФОН } from '../helpers/layout.js';
-import { seed, workout } from '../helpers/dom.js';
+import { seed, workout, screen } from '../helpers/dom.js';
 import { dbService } from '../../js/services/db.js';
 import { config } from '../../js/config.js';
 import { restTimer } from '../../js/core/timer.js';
@@ -255,6 +255,41 @@ describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
         });
 
         await проверить(session);
+    });
+
+    /*
+     * Резинка подхода (Р-267): десять точек, длинное название набора и две ссылки в
+     * одной строке. Подпись сжимается и переносится, а точки и «другая…» остаются в
+     * экране, а не вылезают за него.
+     */
+    it('выполнение с длинной резинкой и десятью точками', async () => {
+        const e = await seed({ name: 'Сгибание рук с резинкой' });
+
+        let inv = inventory.normalize(null);
+        for (const color of ['yellow', 'red', 'green', 'blue', 'black', 'orange', 'pink', 'purple', 'gray', 'white']) {
+            inv = inventory.add(inv, { kind: 'tube', color, total: 3 }, 1).inventory;
+        }
+
+        inv = inventory.addBundle(inv, {
+            name: 'Связка из десяти резинок для упражнений на плечи, спину и руки',
+            parts: inv.items.map((i) => ({ item: i.id, count: 1 }))
+        }, 2).inventory;
+
+        await dbService.setSetting(INVENTORY_KEY, inv);
+
+        await dbService.createWorkout({
+            type: 'Силовая',
+            plan: [{ exerciseId: e.id, plannedSets: 3, targetReps: 12, skipped: false, step: 'связка из десяти резинок для упражнений на плечи, спину и руки + жёлтая' }]
+        });
+
+        try {
+            const вид = await screen(session);
+            equal(вид.querySelectorAll('.sess-gear .gear-dot').length, 10, 'строка с резинкой прочитала набор и показала десять точек');
+
+            await проверить(session);
+        } finally {
+            await dbService.setSetting(INVENTORY_KEY, null);
+        }
     });
 
     /*

@@ -21,6 +21,7 @@ import { isBackground } from '../core/rhythm.js';
 import { restTimer } from '../core/timer.js';
 import { hold } from '../core/hold.js';
 import { reserve } from '../core/reserve.js';
+import { inventory } from '../core/inventory.js';
 import { ТЯЖЕЛЕЕ as ТЯЖЕЛЕЕ_СЛОВА } from '../core/progress.js';
 import { противПрибавки as сонИПульсПротив } from '../services/howgoing.js';
 import { haptics } from '../core/haptics.js';
@@ -31,6 +32,7 @@ import { format } from '../core/format.js';
 import { dates } from '../core/dates.js';
 import { t } from '../core/i18n.js';
 import { app } from '../app.js';
+import { currentInventory, colorLabels, itemName } from './inventory.js';
 
 /**
  * На сколько кнопки двигают отдых (§16).
@@ -317,11 +319,12 @@ async function load() {
     const workout = await dbService.getActiveWorkout();
     if (!workout) return null;
 
-    const [sets, list, body, проведённые] = await Promise.all([
+    const [sets, list, body, проведённые, предметы] = await Promise.all([
         dbService.listSets(workout.id),
         dbService.listExercises({ includeArchived: true }),
         dbService.lastBodyWeight(),
-        завершённые(workout.id)
+        завершённые(workout.id),
+        currentInventory()
     ]);
 
     const exercises = Object.fromEntries(list.map((e) => [e.id, e]));
@@ -354,7 +357,7 @@ async function load() {
     const схемы = new Map(проведённые.map((w) => [w.id, схемаУпражнения(w.plan, currentId)]));
 
     return {
-        workout, sets, exercises, rows, kind, history,
+        workout, sets, exercises, rows, kind, history, предметы,
         bodyWeight: body?.weight || 0,
         last: сравнимый(history, workout, проведённые, { схемаТекущая, схемы }),
         схемаТекущая, схемы,
@@ -1293,6 +1296,77 @@ function целиПрошлогоРаза({ last, проведённые }) {
     return строка ? { reps: Number(строка.targetReps) || null, duration: Number(строка.targetDuration) || null } : undefined;
 }
 
+/*
+ * Резинка подхода (§69, Р-267).
+ *
+ * Откуда она берётся, по убыванию: выбор человека в этой тренировке, ступень плана,
+ * прошлый раз у этого упражнения. Так утренняя зарядка, у которой ступени в плане нет,
+ * подставляет вчерашнюю резинку, а плановый день — ту, что назвал план; и там и там
+ * записывается она тем же нажатием «Выполнено».
+ *
+ * Выбор живёт за тренировкой и упражнением, а не за подходом: резинку не меняют
+ * между подходами одного упражнения, и спрашивать её каждый раз значило бы вернуть
+ * лишнее нажатие, ради избавления от которого всё и затевалось.
+ */
+let снаряжение = { workoutId: null, выбор: new Map() };
+
+/**
+ * Резинка текущего упражнения: { gear, откуда } или null, если строки не будет.
+ *
+ * Строки нет у тех, кто инвентарь не заводил, и у упражнений, где резинки ни при чём:
+ * без ступени в плане, без названия «резинка» и без записанного прошлого раза.
+ */
+function снаряжениеСейчас() {
+    if (!view || !currentId) return null;
+
+    const inv = view.предметы;
+    if (!inventory.filled(inv)) return null;
+
+    if (снаряжение.workoutId !== view.workout.id) снаряжение = { workoutId: view.workout.id, выбор: new Map() };
+
+    if (снаряжение.выбор.has(currentId)) return { gear: снаряжение.выбор.get(currentId), откуда: 'choice' };
+
+    const строка = view.workout.plan.find((p) => p.exerciseId === currentId);
+
+    if (строка?.step) {
+        const gear = inventory.toGear(inv, inventory.resolve(inv, строка.step).parts);
+        if (gear.length) return { gear, откуда: 'plan' };
+    }
+
+    // История упражнения идёт от новых к старым: первый подход с резинкой — последний раз
+    const прошлый = (view.history || []).find((x) => Array.isArray(x.gear) && x.gear.length);
+    if (прошлый) return { gear: inventory.cleanGear(прошлый.gear), откуда: 'last' };
+
+    if (строка?.step || estimate.external(view.exercises[currentId] || {})) return { gear: [], откуда: null };
+
+    return null;
+}
+
+/** Строка «Резинка: связка + жёлтая» с точками и дорогой к другой. */
+function строкаСнаряжения() {
+    const сейчас = снаряжениеСейчас();
+    if (!сейчас) return '';
+
+    const { gear } = сейчас;
+    const подпись = inventory.describeGear(view.предметы, gear, colorLabels());
+
+    // По точке на штуку, но не больше десяти: узкий экран не место для россыпи
+    const точки = gear.flatMap((e) => Array(e.count).fill(e.color || '')).slice(0, 10);
+
+    // «Резинка», пока всё надето — резинки; с гирей или другим — «Снаряжение»
+    const резинка = gear.every((e) => e.kind === 'tube' || e.kind === 'loop');
+
+    return ui.html`
+        <div class="sess-gear">
+            ${точки.length ? ui.html`<span class="gear-dots" aria-hidden="true">${точки.map((c) => ui.html`<span class="gear-dot gear-${c || 'none'}"></span>`)}</span>` : ''}
+            <span class="sess-gear-text">${подпись
+                ? (резинка ? t('Резинка: {что}', { что: подпись }) : t('Снаряжение: {что}', { что: подпись }))
+                : t('Резинка не выбрана')}</span>
+            <button class="link-btn" data-action="sess-gear">${подпись ? t('другая…') : t('выбрать')}</button>
+        </div>
+    `;
+}
+
 function currentCard({ workout, sets, exercises, rows }) {
     const row = rows.find((r) => r.exerciseId === currentId);
     if (!row) return ui.empty(t('Добавь упражнение, чтобы начать.'));
@@ -1338,6 +1412,12 @@ function currentCard({ workout, sets, exercises, rows }) {
                         : ''}
                 </div>
             ` : ''}
+
+            <!--
+                Резинка подхода (Р-267): подставлена из плана или из прошлого раза и
+                записывается с подходом тем же «Выполнено». Меняется только если отличается.
+            -->
+            ${строкаСнаряжения()}
 
             <!--
                 Ориентиры — в разворот (§15, Р-39, Р-131).
@@ -2043,6 +2123,7 @@ async function записатьПодходНабело(values) {
         order: engine.nextOrder(sets),
         setNumber: engine.nextSetNumber(sets, currentId),
         note: note || undefined,
+        gear: снаряжениеСейчас()?.gear,
         ...values
     });
 
@@ -2139,6 +2220,61 @@ actions.on('sess-rec-toggle', () => {
 
     const совет = document.querySelector('.rec-advice-row .chip');
     if (совет) совет.textContent = разборРаскрыт ? t('Скрыть совет') : t('Показать совет');
+});
+
+/**
+ * Окно «что надето» (Р-267).
+ *
+ * Набор — отдельным полем, остальное — числами «сверху»: связку из четырёх резинок с
+ * добавкой собирают за два касания, а не за пять. В окне уже стоит то, что подставлено,
+ * так что меняется только отличающееся.
+ */
+actions.on('sess-gear', async () => {
+    if (!view || !currentId) return;
+
+    const inv = view.предметы;
+    if (!inventory.filled(inv) || !inv.items.length) return;
+
+    const { bundle, extras } = inventory.decompose(inv, снаряжениеСейчас()?.gear || []);
+    const надето = new Map(extras.map((e) => [inventory.gearKey(e), e.count]));
+    const сНабором = inv.bundles.length > 0;
+
+    const ответ = await dialog.form({
+        title: t('Что надето'),
+        text: сНабором
+            ? t('Набор и то, что сверху. Ноль штук — не надето.')
+            : t('Сколько штук каждого предмета. Ноль — не надето.'),
+        fields: [
+            ...(сНабором ? [{
+                name: 'bundle', label: t('Набор'), type: 'select', value: bundle?.id || '',
+                options: [{ value: '', label: t('без набора') }, ...inv.bundles.map((b) => ({ value: b.id, label: b.name }))]
+            }] : []),
+            ...inv.items.map((item, n) => ({
+                name: `item-${n}`,
+                label: сНабором
+                    ? t('Сверху: {название} — всего {n}', { название: itemName(item), n: item.total })
+                    : t('{название} — всего {n}', { название: itemName(item), n: item.total }),
+                type: 'number',
+                value: надето.get(inventory.itemKey(item)) || 0
+            }))
+        ],
+        confirmText: t('Готово')
+    });
+
+    if (!ответ) return;
+
+    const gear = inventory.build(inv, {
+        bundle: ответ.bundle || null,
+        extras: inv.items.map((item, n) => ({
+            item: item.id,
+            count: Math.min(Math.max(Math.round(ответ[`item-${n}`]) || 0, 0), item.total)
+        }))
+    });
+
+    снаряжение.выбор.set(currentId, gear);
+    haptics.tap();
+
+    await app.render();
 });
 
 actions.on('sess-reserve', (el) => {

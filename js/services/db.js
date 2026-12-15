@@ -19,6 +19,7 @@ import { i18n, t } from '../core/i18n.js';
 import { localizeExercise, canonicalName, canonicalGroup, deliveredHowTo } from '../i18n/exercises.js';
 import { SYNCED_SETTINGS } from '../core/merge.js';
 import { dates } from '../core/dates.js';
+import { inventory } from '../core/inventory.js';
 
 /**
  * Имя базы можно подменить до первого импорта модуля. Нужно ровно одному
@@ -852,7 +853,7 @@ export const dbService = {
      * Запись подхода. order — сквозной номер в тренировке, он и задаёт
      * фактический порядок выполнения; setNumber — номер внутри упражнения.
      */
-    async addSet({ workoutId, exerciseId, order, setNumber, reps, weight, duration, distance, note, rir, performedAt }) {
+    async addSet({ workoutId, exerciseId, order, setNumber, reps, weight, duration, distance, note, rir, gear, performedAt }) {
         const now = Date.now();
         const record = {
             id: newId(),
@@ -882,6 +883,16 @@ export const dbService = {
          * прочло бы это как «шёл до отказа».
          */
         if (Number.isFinite(rir) && rir > 0) record.rir = rir;
+
+        /*
+         * Резинки подхода (§69, Р-267) — снимком: вид, цвет, название, штуки.
+         * Свободное поле, как и запас: индекса не нужно, схема не растёт.
+         * Приводится к норме здесь, а не у вызывающего: запись из окна, из
+         * отсчёта и из чужой копии должна быть одинаково чистой, а пустое
+         * значение внутри подхода до облака не доезжает (Р-97).
+         */
+        const резинки = inventory.cleanGear(gear);
+        if (резинки.length) record.gear = резинки;
 
         await db.sets.add(record);
         return record;

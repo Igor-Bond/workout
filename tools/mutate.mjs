@@ -434,7 +434,70 @@ const МУТАНТЫ = {
     M171: ["js/modules/inventory.js", "el.dataset.id, Number(el.dataset.delta)));", "el.dataset.id, 1));"],
 
     // Кнопка в «О себе» ведёт не на инвентарь
-    M172: ["js/modules/athlete.js", "data-screen=\"inventory\">${t('Предметы и наборы')}", "data-screen=\"athlete\">${t('Предметы и наборы')}"]
+    M172: ["js/modules/athlete.js", "data-screen=\"inventory\">${t('Предметы и наборы')}", "data-screen=\"athlete\">${t('Предметы и наборы')}"],
+
+    // Ступень «красная вместо жёлтой» читается вместе с тем, что снимают
+    M173: ["js/core/inventory.js", ".split(/\\s+вместо\\s+/)[0]", ""],
+
+    // Слово «вместе» читается как название
+    M174: ["js/core/inventory.js", ".replace(/\\s+вместе$/, '')", ""],
+
+    // Повторная резинка в снимке не складывается
+    M175: ["js/core/inventory.js", "if (было) было.count = Math.min(было.count + count, LIMITS.total);", "if (было) было.count = count;"],
+
+    // Ноль штук попадает в снимок
+    M176: ["js/core/inventory.js", "            if (count < 1) continue;\n\n            const kind", "            const kind"],
+
+    // Штуки больше одной не называются числом
+    M177: ["js/core/inventory.js", "return e.count > 1 ? `${название} × ${e.count}` : название;", "return название;"],
+
+    // Набор в разборе не вычитается из снимка, и его части повторяются «сверху»
+    M178: ["js/core/inventory.js", "остаток.set(ключ, остаток.get(ключ) - p.count);", "остаток.set(ключ, остаток.get(ключ));"],
+
+    // Название набора с запятой рвётся на куски
+    M179: ["js/core/inventory.js", ".filter((x) => /[,;+]|\\sи\\s/.test(x.имя))", ".filter(() => false)"],
+
+    // Одинаковое снаряжение в другом порядке считается другим
+    M180: ["js/core/inventory.js", ".map((e) => `${ключСнимка(e)}×${e.count}`).sort().join(';')", ".map((e) => `${ключСнимка(e)}×${e.count}`).join(';')"],
+
+    // Подход пишется с пустым gear
+    M181: ["js/services/db.js", "if (резинки.length) record.gear = резинки;", "record.gear = резинки;"],
+
+    // В подход идёт непроверенное снаряжение
+    M182: ["js/services/db.js", "const резинки = inventory.cleanGear(gear);", "const резинки = Array.isArray(gear) ? gear : [];"],
+
+    // Выбор человека в окне не действует
+    M183: ["js/modules/session.js", "if (снаряжение.выбор.has(currentId)) return", "if (false) return"],
+
+    // Резинка прошлого раза не подставляется
+    M184: ["js/modules/session.js", "const прошлый = (view.history || []).find((x) => Array.isArray(x.gear) && x.gear.length);", "const прошлый = null;"],
+
+    // Ступень плана не подставляется
+    M185: ["js/modules/session.js", "if (gear.length) return { gear, откуда: 'plan' };", "if (false) return { gear, откуда: 'plan' };"],
+
+    // Резинка не записывается с подходом
+    M186: ["js/modules/session.js", "gear: снаряжениеСейчас()?.gear,", "gear: undefined,"],
+
+    // Строка с резинкой показывается и без инвентаря
+    M187: ["js/modules/session.js", "if (!inventory.filled(inv)) return null;", "if (false) return null;"],
+
+    // У резиночного упражнения без ступени строки нет
+    M188: ["js/modules/session.js", "if (строка?.step || estimate.external(view.exercises[currentId] || {})) return", "if (строка?.step) return"],
+
+    // В окне можно надеть больше штук, чем есть
+    M189: ["js/modules/session.js", "Math.min(Math.max(Math.round(ответ[`item-${n}`]) || 0, 0), item.total)", "Math.max(Math.round(ответ[`item-${n}`]) || 0, 0)"],
+
+    // Окно выбора не помнит, что уже надето
+    M190: ["js/modules/session.js", "value: надето.get(inventory.itemKey(item)) || 0", "value: 0"],
+
+    // Окно выбора не помнит набор
+    M191: ["js/modules/session.js", "name: 'bundle', label: t('Набор'), type: 'select', value: bundle?.id || '',", "name: 'bundle', label: t('Набор'), type: 'select', value: '',"],
+
+    // Одинаковые подряд резинки в итогах не сливаются
+    M192: ["js/modules/summary.js", "if (последняя && inventory.sameGear(последняя.gear, gear)) последняя.до = set.setNumber;", "if (false) последняя.до = set.setNumber;"],
+
+    // Итоги пишут строку и там, где резинок не было
+    M193: ["js/modules/summary.js", "if (!группы.some((g) => g.gear.length)) return '';", ""]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

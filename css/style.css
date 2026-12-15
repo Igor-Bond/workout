@@ -1147,6 +1147,25 @@ button.ex-main:active .ex-name { color: var(--accent); }
 .sess-step.is-new { color: var(--accent); font-weight: 600; }
 
 /*
+ * Резинка подхода (Р-267): точки цвета, подпись и ссылка «другая…» в одну строку.
+ * Подпись сжимается и переносится, точки и ссылка остаются на месте. Ссылка не
+ * тоньше сорока четырёх точек в высоту — её нажимают стоя, мокрым пальцем.
+ */
+.sess-gear {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin: -4px 0 10px;
+    font-size: 0.875rem;
+}
+
+.sess-gear .gear-dots { display: inline-flex; gap: 4px; flex: none; }
+.sess-gear .gear-dot { width: 14px; height: 14px; }
+.sess-gear-text { flex: 1 1 8rem; min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+.sess-gear .link-btn { flex: none; min-height: 44px; padding: 0 8px; }
+
+/*
  * Селектор начинается с input не для красоты: правило input[type=number]
  * выше по весу, чем один класс, и без уточнения поле растянулось бы на всю
  * ширину карточки вместо крупного квадрата по центру.
@@ -1396,6 +1415,9 @@ input.big-input:focus { outline: none; border-color: var(--accent); }
 
 .record-mark { color: var(--accent); }
 tr.is-record td { color: var(--accent); }
+
+/* Резинки подходов упражнения в итогах (Р-267): мелко, под названием */
+.ex-gear { font-size: 0.8125rem; color: var(--text-dim); margin: 2px 0 6px; overflow-wrap: anywhere; }
 
 .record-line {
     font-size: 0.75rem;

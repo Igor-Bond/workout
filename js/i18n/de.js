@@ -1918,4 +1918,18 @@ export const DE = {
     'Предметы и наборы': 'Gegenstände und Sets',
     'Резинки по цветам, веса и наборы вроде «связки»: сколько всего и сколько весит. Уходит в сводку вместе со словами.': 'Bänder nach Farbe, Gewichte und Sets wie „Bündel“: wie viele und wie schwer. Geht zusammen mit den Worten in die Zusammenfassung.',
     'Резинки по цветам, веса и наборы вроде «связки»: сколько всего и сколько весит.': 'Bänder nach Farbe, Gewichte und Sets wie „Bündel“: wie viele und wie schwer.',
+
+    // ================== РЕЗИНКА В ПОДХОДЕ (§69, Р-267) ==================
+
+    'Резинка: {что}': 'Band: {что}',
+    'Снаряжение: {что}': 'Ausrüstung: {что}',
+    'Резинка не выбрана': 'Kein Band gewählt',
+    'другая…': 'ändern…',
+    'выбрать': 'wählen',
+    'Что надето': 'Was du benutzt',
+    'Набор и то, что сверху. Ноль штук — не надето.': 'Das Set und was obendrauf kommt. Null heißt: nicht benutzt.',
+    'Сколько штук каждого предмета. Ноль — не надето.': 'Wie viele Stück von jedem Gegenstand. Null heißt: nicht benutzt.',
+    'без набора': 'ohne Set',
+    'Сверху: {название} — всего {n}': 'Obendrauf: {название} – insgesamt {n}',
+    'Резинка по подходам: {что}': 'Band pro Satz: {что}',
 };

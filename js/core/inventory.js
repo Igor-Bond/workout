@@ -105,6 +105,52 @@ function части(сырые, предметы) {
     return [...сумма].map(([item, count]) => ({ item, count })).slice(0, LIMITS.parts);
 }
 
+// ================== РЕЗИНКА В ПОДХОДЕ (Р-267) ==================
+
+/**
+ * Корни русских названий цветов — для чтения ступени плана.
+ *
+ * Ступень пишет человек, и пишет в любом падеже: «жёлтая», «жёлтую», «жёлтой».
+ * По корню узнаётся любой; ё и е не различаются, как и в названиях упражнений.
+ */
+const КОРНИ = {
+    yellow: 'желт', orange: 'оранж', red: 'красн', pink: 'розов', purple: 'фиолет',
+    blue: 'син', green: 'зелен', gray: 'сер', black: 'черн', white: 'бел'
+};
+
+const ЧИСЛА = { одна: 1, одну: 1, одно: 1, две: 2, два: 2, три: 3, четыре: 4 };
+
+/** Слово для сравнения: без регистра, без ё, без скобок и лишних пробелов. */
+const слово = (s) => String(s ?? '').toLowerCase().replace(/ё/g, 'е').replace(/[().]/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** Одно ли слово с точностью до окончания: «связка» и «связку». */
+function сродни(a, b) {
+    if (!a || !b) return false;
+    if (a === b) return true;
+
+    const короткое = Math.min(a.length, b.length);
+    if (короткое < 4) return false;
+
+    let n = 0;
+    while (n < короткое && a[n] === b[n]) n++;
+
+    return n >= короткое - 2;
+}
+
+/** Ключ предмета для сравнения со снимком: вид, цвет, название. */
+const ключПредмета = (item) => `${item.kind}|${item.color || ''}|${слово(item.name)}`;
+const ключСнимка = (e) => `${e.kind}|${e.color || ''}|${слово(e.name)}`;
+
+/** Запись снимка: вид, штуки и то, что у предмета есть. Пустых ключей нет — облако их не любит. */
+function запись(item, count) {
+    const e = { kind: item.kind, count };
+
+    if (item.color) e.color = item.color;
+    if (item.name) e.name = item.name;
+
+    return e;
+}
+
 export const inventory = {
 
     KINDS,
@@ -292,6 +338,211 @@ export const inventory = {
         const есть = new Set((inv?.items || []).filter((i) => i.kind === 'tube').map((i) => i.color));
         return PRESET_TUBES.filter((c) => !есть.has(c));
     },
+
+    /**
+     * Прочитать ступень плана по инвентарю: «связка + жёлтая» → части.
+     *
+     * Возвращает { parts: [{item, count}], unknown: [слова] }. Набор раскрывается
+     * в свои части, цвет и название узнаются по корню. «Красная вместо жёлтой»
+     * читается как красная: после «вместо» названо то, что снимают, а не берут.
+     * Что не узнано, не теряется, а попадает в unknown — экран всё равно покажет
+     * строку плана как она написана.
+     */
+    resolve(inv, текст) {
+        const i = inventory.normalize(inv);
+        const части = new Map();
+        const неузнанные = [];
+
+        const добавить = (id, n) => части.set(id, Math.min((части.get(id) || 0) + n, LIMITS.total));
+
+        /*
+         * Названия, в которых есть запятая, плюс или «и», вырезаются целиком до
+         * разбора: иначе «связка, четыре цвета и добавка» рвалась бы на три куска
+         * и не узнавалась ни в одном. Вырезанное заменяется плюсом, чтобы соседние
+         * слова не слиплись.
+         */
+        let исходный = String(текст ?? '');
+
+        const составные = [
+            ...i.bundles.map((b) => ({ имя: b.name, свои: (n) => b.parts.forEach((p) => добавить(p.item, p.count * n)) })),
+            ...i.items.filter((it) => it.name).map((it) => ({ имя: it.name, свои: (n) => добавить(it.id, n) }))
+        ]
+            .map((x) => ({ ...x, имя: x.имя.toLowerCase().replace(/ё/g, 'е').trim() }))
+            .filter((x) => /[,;+]|\sи\s/.test(x.имя))
+            .sort((a, b) => b.имя.length - a.имя.length);
+
+        for (const { имя: н, свои } of составные) {
+            const сравнимый = исходный.toLowerCase().replace(/ё/g, 'е');
+            const at = сравнимый.indexOf(н);
+            if (at < 0) continue;
+
+            // Только слова целиком: «связка» не вырезается из «связкаА»
+            const до = сравнимый[at - 1];
+            const после = сравнимый[at + н.length];
+            if ((до && /[\p{L}\d]/u.test(до)) || (после && /[\p{L}\d]/u.test(после))) continue;
+
+            свои(1);
+            исходный = `${исходный.slice(0, at)} + ${исходный.slice(at + н.length)}`;
+        }
+
+        for (const кусок of исходный.split(/\s*(?:\+|,|;|\sи\s)\s*/)) {
+            let t = слово(кусок).split(/\s+вместо\s+/)[0].replace(/\s+вместе$/, '').trim();
+            if (!t) continue;
+
+            let n = 1;
+            const счёт = t.match(/^(\d+|одну|одна|одно|две|два|три|четыре)\s+(.+)$/);
+
+            if (счёт) {
+                n = ЧИСЛА[счёт[1]] ?? Number(счёт[1]);
+                t = счёт[2];
+                n = Math.min(Math.max(Math.round(n) || 1, 1), LIMITS.total);
+            }
+
+            const набор = i.bundles.find((b) => сродни(слово(b.name), t));
+
+            if (набор) {
+                for (const p of набор.parts) добавить(p.item, p.count * n);
+                continue;
+            }
+
+            // Точное название; потом цвет, и из нескольких одного цвета трубчатая
+            // раньше замкнутой, без названия раньше с названием; и только потом
+            // название «с точностью до окончания»: иначе «чёрная» плана находила бы
+            // замкнутую «чёрная (ноги)» раньше простой трубчатой чёрной
+            const найден = i.items.find((it) => it.name && слово(it.name) === t)
+                || i.items
+                    .filter((it) => it.color && t.startsWith(КОРНИ[it.color]) && t.length <= КОРНИ[it.color].length + 4)
+                    .sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind) || (a.name ? 1 : 0) - (b.name ? 1 : 0))[0]
+                || i.items.find((it) => it.name && сродни(слово(it.name), t));
+
+            if (найден) добавить(найден.id, n);
+            else неузнанные.push(кусок.trim());
+        }
+
+        return { parts: [...части].map(([item, count]) => ({ item, count })), unknown: неузнанные };
+    },
+
+    /**
+     * Снимок резинок для записи в подход: вид, цвет, название, штуки.
+     *
+     * Без номеров предметов: предмет могут удалить или завести заново, а подход
+     * остаётся, и по снимку он по-прежнему читается и сравнивается.
+     */
+    toGear(inv, parts) {
+        return inventory.cleanGear((parts || [])
+            .map(({ item, count }) => {
+                const найден = inventory.find(inv, item);
+                return найден ? запись(найден, count) : null;
+            })
+            .filter(Boolean));
+    },
+
+    /**
+     * Снимок, приведённый к норме: хранимое приезжает и из облака, и из чужой
+     * копии. Повторы складываются, потолки соблюдаются, без цвета и без
+     * названия записи нет.
+     */
+    cleanGear(сырое) {
+        const сумма = new Map();
+
+        for (const e of Array.isArray(сырое) ? сырое : []) {
+            if (!обычный(e)) continue;
+
+            const color = COLORS.includes(e.color) ? e.color : '';
+            const name = имя(e.name);
+            if (!color && !name) continue;
+
+            const count = целое(e.count, 0, LIMITS.total);
+            if (count < 1) continue;
+
+            const kind = KINDS.includes(e.kind) ? e.kind : 'other';
+            const ключ = ключСнимка({ kind, color, name });
+            const было = сумма.get(ключ);
+
+            if (было) было.count = Math.min(было.count + count, LIMITS.total);
+            else сумма.set(ключ, запись({ kind, color, name }, count));
+        }
+
+        return [...сумма.values()].slice(0, LIMITS.parts);
+    },
+
+    /** Одно и то же ли снаряжение; порядок записей не важен, «пусто» и «не сказано» — одно. */
+    sameGear(a, b) {
+        const вид = (g) => inventory.cleanGear(g).map((e) => `${ключСнимка(e)}×${e.count}`).sort().join(';');
+        return вид(a) === вид(b);
+    },
+
+    /**
+     * Разбор снимка: какой набор в нём целиком и что сверху.
+     *
+     * Набор берётся один — с наибольшим числом штук из тех, что покрыты целиком.
+     * Нужен и для названия («связка + жёлтая»), и для окна выбора, где набор
+     * стоит отдельным полем, а остальное — числами.
+     */
+    decompose(inv, gear) {
+        const i = inventory.normalize(inv);
+        const остаток = new Map(inventory.cleanGear(gear).map((e) => [ключСнимка(e), e.count]));
+        const порядок = inventory.cleanGear(gear);
+
+        let лучший = null;
+
+        for (const b of i.bundles) {
+            if (!b.parts.length) continue;
+
+            const целиком = b.parts.every((p) => {
+                const item = inventory.find(i, p.item);
+                return item && (остаток.get(ключПредмета(item)) || 0) >= p.count;
+            });
+
+            const штук = b.parts.reduce((s, p) => s + p.count, 0);
+            if (целиком && (!лучший || штук > лучший.штук)) лучший = { b, штук };
+        }
+
+        if (лучший) {
+            for (const p of лучший.b.parts) {
+                const ключ = ключПредмета(inventory.find(i, p.item));
+                остаток.set(ключ, остаток.get(ключ) - p.count);
+            }
+        }
+
+        const extras = порядок
+            .map((e) => ({ ...e, count: остаток.get(ключСнимка(e)) || 0 }))
+            .filter((e) => e.count > 0);
+
+        return { bundle: лучший?.b || null, extras };
+    },
+
+    /** Снаряжение словами: «связка + жёлтая», «жёлтая × 2 + красная». Пустое — пустая строка. */
+    describeGear(inv, gear, colors = {}) {
+        const { bundle, extras } = inventory.decompose(inv, gear);
+
+        return [
+            bundle?.name,
+            ...extras.map((e) => {
+                const название = e.name || colors[e.color] || e.color;
+                return e.count > 1 ? `${название} × ${e.count}` : название;
+            })
+        ].filter(Boolean).join(' + ');
+    },
+
+    /** Собрать снимок из набора и добавок: { bundle: id|null, extras: [{item, count}] }. */
+    build(inv, { bundle = null, extras = [] } = {}) {
+        const i = inventory.normalize(inv);
+        const части = [];
+
+        const набор = i.bundles.find((b) => b.id === bundle);
+        if (набор) части.push(...набор.parts);
+
+        for (const { item, count } of extras) {
+            if (inventory.find(i, item) && count > 0) части.push({ item, count });
+        }
+
+        return inventory.toGear(i, части);
+    },
+
+    /** Ключ предмета и записи снимка — по нему окно выбора находит, что уже надето. */
+    itemKey: ключПредмета,
+    gearKey: ключСнимка,
 
     /**
      * Инвентарь словами — для сводки тренеру (§55).
