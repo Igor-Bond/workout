@@ -494,10 +494,92 @@ const МУТАНТЫ = {
     M191: ["js/modules/session.js", "name: 'bundle', label: t('Набор'), type: 'select', value: bundle?.id || '',", "name: 'bundle', label: t('Набор'), type: 'select', value: '',"],
 
     // Одинаковые подряд резинки в итогах не сливаются
-    M192: ["js/modules/summary.js", "if (последняя && inventory.sameGear(последняя.gear, gear)) последняя.до = set.setNumber;", "if (false) последняя.до = set.setNumber;"],
+    M192: ["js/modules/inventory.js", "if (последняя && inventory.sameGear(последняя.gear, gear)) последняя.до = set.setNumber;", "if (false) последняя.до = set.setNumber;"],
 
     // Итоги пишут строку и там, где резинок не было
-    M193: ["js/modules/summary.js", "if (!группы.some((g) => g.gear.length)) return '';", ""]
+    M193: ["js/modules/inventory.js", "if (!группы.some((g) => g.gear.length)) return '';", ""],
+
+    // Сколько нужно на ступень — всегда одна штука
+    M194: ["js/core/inventory.js", "need: count }))", "need: 1 }))"],
+
+    // Слова, которых нет в инвентаре, не возвращаются
+    M195: ["js/core/inventory.js", "return { short, unknown };", "return { short, unknown: [] };"],
+
+    // Ровно столько, сколько есть, считается нехваткой
+    M196: ["js/core/inventory.js", ".filter(({ item, need }) => item && need > item.total)\n            .map(({ item, need }) => ({ item, need, have", ".filter(({ item, need }) => item && need >= item.total)\n            .map(({ item, need }) => ({ item, need, have"],
+
+    // Сравнение с пустой резинкой даёт ответ вместо «не знаю»
+    M197: ["js/core/inventory.js", "if (!а.length || !б.length) return null;", ""],
+
+    // То же снаряжение не узнаётся как «то же»
+    M198: ["js/core/inventory.js", "if (inventory.sameGear(а, б)) return 'same';", ""],
+
+    // Больше резинок называется «ниже»
+    M199: ["js/core/inventory.js", "if (содержит(мб, ма)) return 'up';", "if (содержит(мб, ма)) return 'down';"],
+
+    // Меньше резинок называется «выше»
+    M200: ["js/core/inventory.js", "if (содержит(ма, мб)) return 'down';", "if (содержит(ма, мб)) return 'up';"],
+
+    // Неизвестный вес считается нулём
+    M201: ["js/core/inventory.js", "if (!item || item.kg === null) return null;", "if (!item) return null;"],
+
+    // Одинаковый вес при перестановке называется «ниже»
+    M202: ["js/core/inventory.js", "if (было_ === null || стало_ === null || Math.abs(стало_ - было_) < 0.005) return", "if (было_ === null || стало_ === null) return"],
+
+    // По килограммам выше и ниже наоборот
+    M203: ["js/core/inventory.js", "return стало_ > было_ ? 'up' : 'down';", "return стало_ > было_ ? 'down' : 'up';"],
+
+    // Карточка дня не называет ступень выше
+    M204: ["js/modules/home.js", "if (там === 'up') return t(", "if (false) return t("],
+
+    // Карточка дня не называет ступень ниже
+    M205: ["js/modules/home.js", "if (там === 'down') return t(", "if (false) return t("],
+
+    // Без инвентаря карточка считает нехватку
+    M206: ["js/modules/home.js", "const нехватка = !знаем ? [] :", "const нехватка = false ? [] :"],
+
+    // Слова, которых нет в инвентаре, на карточке молчат
+    M207: ["js/modules/home.js", "...unknown.map((слово) =>", "...[].map((слово) =>"],
+
+    // Нехватка на карточке без предупреждающего оформления
+    M208: ["js/modules/home.js", "<span class=\"rep-meta is-bad\">", "<span class=\"rep-meta\">"],
+
+
+    // На экране подхода «на такой же» говорится и когда резинка та же
+    M210: ["js/modules/session.js", "if (куда !== 'up' && куда !== 'down' && куда !== 'other') return null;", ""],
+
+    // История «при такой же» берёт и подходы на другой резинке
+    M211: ["js/modules/session.js", "const те = (view.history || []).filter((x) => inventory.sameGear(x.gear, сейчас.gear));", "const те = (view.history || []);"],
+
+    // Спад на ступени выше краснеет как провал
+    M212: ["js/modules/session.js", "const честно = ступень && !((куда === 'up' && delta.better === true) || (куда === 'down' && delta.better === false))\n        ? null\n        : delta.better;", "const честно = delta.better;"],
+
+    // Меньше повторений на ступени выше считается прибавкой
+    M213: ["js/modules/session.js", "(куда === 'up' && delta.better === true)", "(куда === 'up')"],
+
+    // Больше повторений на ступени ниже считается спадом
+    M214: ["js/modules/session.js", "(куда === 'down' && delta.better === false)", "(куда === 'down')"],
+
+    // «Как в прошлый раз» молчит о ступени
+    M215: ["js/modules/session.js", "${t('как в прошлый раз')}${ступень ? ` · ${ступень}` : ''}", "${t('как в прошлый раз')}"],
+
+    // В разборе нет строки «при такой же резинке»
+    M216: ["js/modules/session.js", "${резинка?.сессия ? ui.html`", "${false ? ui.html`"],
+
+    // В кратком ориентире не сказано, выше ли резинка
+    M217: ["js/modules/session.js", "резинка ? смена()[резинка.куда] : '',", "'',"],
+
+    // Строки «на такой же» и «ещё не делали» поменялись местами
+    M218: ["js/modules/session.js", "? (резинка.сессия\n", "? (!резинка.сессия\n"],
+
+    // В истории упражнения резинки нет
+    M219: ["js/modules/exercise.js", "const резинка = резинкиПодходов(ordered, предметы);", "const резинка = '';"],
+
+    // История упражнения не знает набора и называет резинки по цветам
+    M220: ["js/modules/exercise.js", "dbService.listWorkouts(),\n            currentInventory()", "dbService.listWorkouts(),\n            null"],
+
+    // В истории пустая строка резинки у записей без неё
+    M221: ["js/modules/exercise.js", "${резинка ? ui.html`<span class=\"ex-hist-gear\">${резинка}</span>` : ''}", "<span class=\"ex-hist-gear\">${резинка}</span>"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

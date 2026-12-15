@@ -42,6 +42,8 @@ import { plan as planCore } from '../core/plan.js';
 import { currentPlan, PLAN_KEY } from './planner.js';
 import { athlete } from '../core/athlete.js';
 import { currentAthlete } from './athlete.js';
+import { inventory } from '../core/inventory.js';
+import { currentInventory, itemName } from './inventory.js';
 import { currentWellness } from './watch.js';
 import { ICU_STEPS_GOAL } from '../services/icu.js';
 
@@ -430,15 +432,53 @@ function сОтметкамиСтупеней(день, план) {
     return { ...день, items };
 }
 
-/** Ступени дня для карточки: что по плану и что из этого новое (Р-264). */
-function ступениДня(день) {
+/**
+ * Ступени дня для карточки: что по плану, что из этого новое и хватает ли резинок
+ * (Р-264, Р-268).
+ *
+ * Стрелка и «не хватает» нужны только тому, кто завёл инвентарь: читать ступень
+ * приложению нечем, пока оно не знает, что такое «связка» и сколько у человека жёлтых.
+ * Без инвентаря карточка прежняя.
+ */
+function ступениДня(день, предметы = null) {
     const со = (день?.items || []).filter((у) => у.step);
+    const знаем = inventory.filled(предметы);
+
+    // Что в ступени выше прошлой: 'up' / 'down' / 'same' / 'other' / null
+    const куда = (у) => {
+        if (!знаем || !у.stepWas) return null;
+
+        const снимок = (текст) => inventory.toGear(предметы, inventory.resolve(предметы, текст).parts);
+
+        return inventory.compare(предметы, снимок(у.stepWas), снимок(у.step));
+    };
+
+    const подпись = (у) => {
+        const данные = { название: у.name, было: у.stepWas || t('без ступени') };
+        const там = куда(у);
+
+        if (там === 'up') return t('{название} ↑ выше (была: {было})', данные);
+        if (там === 'down') return t('{название} ↓ ниже (была: {было})', данные);
+
+        return t('{название} (была: {было})', данные);
+    };
+
+    // Нехватка по упражнениям: что не набирается и чего в инвентаре нет вовсе
+    const нехватка = !знаем ? [] : со.map((у) => {
+        const { short, unknown } = inventory.lack(предметы, у.step);
+
+        const что = [
+            ...short.map(({ item, need, have }) => t('{название}: нужно {нужно}, в наличии {есть}', { название: itemName(item), нужно: need, есть: have })),
+            ...unknown.map((слово) => t('«{слово}» — нет в инвентаре', { слово }))
+        ];
+
+        return что.length ? `${у.name} — ${что.join(', ')}` : '';
+    }).filter(Boolean);
 
     return {
         все: со.map((у) => `${у.name} — ${у.step}`).join('; '),
-        новые: со.filter((у) => у.stepWas !== undefined)
-            .map((у) => t('{название} (была: {было})', { название: у.name, было: у.stepWas || t('без ступени') }))
-            .join('; ')
+        новые: со.filter((у) => у.stepWas !== undefined).map(подпись).join('; '),
+        нехватка: нехватка.join('; ')
     };
 }
 
@@ -462,7 +502,10 @@ function планОбъём(день) {
  * кнопке внизу, которая завершает перебор. На карточке крупно — упражнения:
  * по ним узнают тренировку, а тип и дни это лишь уточняют.
  */
-function startBlock(last, templates, suggestion, names, due, frequent, очередь, записи, ежедневное, поПлану, план, новые = [], длительность = '') {
+function startBlock(last, templates, suggestion, names, due, frequent, очередь, записи, ежедневное, поПлану, план, новые = [], длительность = '', предметы = null) {
+
+    // Ступени дня считаются один раз: из них и подпись «выше», и «не хватает» (Р-268)
+    const ступени = ступениДня(поПлану, предметы);
 
     /*
      * При действующем плане «Следом» — это план, а не очередь (Р-72).
@@ -710,11 +753,16 @@ function startBlock(last, templates, suggestion, names, due, frequent, очер�
                     <span class="rep-meta">${планОбъём(поПлану)}${длительность ? ` · ${длительность}` : ''}</span>
 
                     <!-- Ступень нагрузки: что по плану и что в ней новое (Р-264) -->
-                    ${ступениДня(поПлану).все ? ui.html`
-                        <span class="rep-meta">${t('По плану: {список}', { список: ступениДня(поПлану).все })}</span>
+                    ${ступени.все ? ui.html`
+                        <span class="rep-meta">${t('По плану: {список}', { список: ступени.все })}</span>
                     ` : ''}
-                    ${ступениДня(поПлану).новые ? ui.html`
-                        <span class="rep-meta is-new">${t('Новая ступень: {список}', { список: ступениДня(поПлану).новые })}</span>
+                    ${ступени.новые ? ui.html`
+                        <span class="rep-meta is-new">${t('Новая ступень: {список}', { список: ступени.новые })}</span>
+                    ` : ''}
+
+                    <!-- Хватает ли резинок: предупреждение до начала, а не с резинкой в руках (Р-268) -->
+                    ${ступени.нехватка ? ui.html`
+                        <span class="rep-meta is-bad">${t('Резинок не хватает: {список}', { список: ступени.нехватка })}</span>
                     ` : ''}
 
                     <!-- Новое в дне — до тренировки, а не после неё (Р-217) -->
@@ -1164,7 +1212,7 @@ export const home = {
     nav: 'workout',
 
     async render() {
-        const [active, сводки, templates, exercises, body, подходы, объявленный, профиль, шаги, еда] = await Promise.all([
+        const [active, сводки, templates, exercises, body, подходы, объявленный, профиль, шаги, еда, предметы] = await Promise.all([
             activeBlock(),
             dbService.listWorkoutSummaries(),
             dbService.listTemplates(),
@@ -1174,7 +1222,8 @@ export const home = {
             currentPlan(),
             currentAthlete(),
             шагиБлок(),
-            dbService.listIntake()
+            dbService.listIntake(),
+            currentInventory()
         ]);
 
         // Тоннаж — вся нагрузка, вместе с собственным весом (Р-52). Считается
@@ -1333,7 +1382,8 @@ export const home = {
                 поПлану,
                 объявленный,
                 новыеВДне,
-                поПлану ? длительностьДня(поПлану, exercises, workouts) : ''
+                поПлану ? длительностьДня(поПлану, exercises, workouts) : '',
+                предметы
             )}
 
             <!--

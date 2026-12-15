@@ -72,6 +72,36 @@ export const colorLabels = () => ({
 /** Как предмет называется на экране: словом, а без слова — цветом. */
 export const itemName = (item) => item.name || colorLabels()[item.color] || '';
 
+/**
+ * Резинки подходов упражнения одной строкой (Р-267): в итогах и в истории упражнения.
+ *
+ * Одинаковые подряд сливаются: «Резинка: связка + жёлтая», если она одна на все
+ * подходы, и «1–2: связка + жёлтая; 3: связка» — если менялась. Подходы без резинки
+ * (до того, как завели инвентарь, или с выбором «без резинки») в списке стоят прочерком,
+ * а если резинки нет ни в одном, строки нет вовсе.
+ */
+export function резинкиПодходов(sets, inv) {
+    const группы = [];
+
+    for (const set of sets) {
+        const gear = inventory.cleanGear(set.gear);
+        const последняя = группы[группы.length - 1];
+
+        if (последняя && inventory.sameGear(последняя.gear, gear)) последняя.до = set.setNumber;
+        else группы.push({ gear, от: set.setNumber, до: set.setNumber });
+    }
+
+    if (!группы.some((g) => g.gear.length)) return '';
+
+    const назвать = (gear) => inventory.describeGear(inv, gear, colorLabels()) || '—';
+
+    if (группы.length === 1) return t('Резинка: {что}', { что: назвать(группы[0].gear) });
+
+    return t('Резинка по подходам: {что}', {
+        что: группы.map((g) => `${g.от === g.до ? g.от : `${g.от}–${g.до}`}: ${назвать(g.gear)}`).join('; ')
+    });
+}
+
 /** Цветная точка. Одним цветом ничего не сообщается: рядом всегда стоит название. */
 const точка = (color) => ui.html`<span class="gear-dot gear-${color || 'none'}" aria-hidden="true"></span>`;
 

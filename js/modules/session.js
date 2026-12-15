@@ -547,7 +547,7 @@ function refreshExtraLine() {
  * результат» обновлялся бы прямо во время выполнения и сравнивать было бы
  * не с чем.
  */
-function recordsBlock({ last, best, kind }) {
+function recordsBlock({ last, best, kind }, резинка = null) {
     if (!last && !best) {
         return ui.html`<div class="rec-line rec-empty">${t('Первый раз — ориентиров пока нет')}</div>`;
     }
@@ -558,6 +558,15 @@ function recordsBlock({ last, best, kind }) {
                 <span class="rec-label">${t('Последний раз')}</span>
                 <span class="rec-value">${records.describeSession(last.sets, kind)}</span>
                 <span class="rec-when">${dates.formatDayLabel(last.performedAt)}</span>
+            </div>
+        ` : ''}
+
+        <!-- То же упражнение на такой же резинке: единственное честное сравнение при смене ступени (Р-268) -->
+        ${резинка?.сессия ? ui.html`
+            <div class="rec-line">
+                <span class="rec-label">${t('При такой же резинке')}</span>
+                <span class="rec-value">${records.describeSession(резинка.сессия.sets, kind)}</span>
+                <span class="rec-when">${dates.formatDayLabel(резинка.сессия.performedAt)}</span>
             </div>
         ` : ''}
 
@@ -629,9 +638,19 @@ function ориентиры(view, prefill) {
         ? ` (${t('другая схема: {подходов}', { подходов: format.count(last.sets.length, format.WORDS.set) })})`
         : '';
 
+    const резинка = околоРезинки(view);
+
     const кратко = [
         last ? `${t('Последний раз {что}', { что: records.describe(last.sets[0], kind) })}${другаяСхема}` : '',
-        best ? t('лучший {что}', { что: records.describe(best, kind) }) : ''
+        best ? t('лучший {что}', { что: records.describe(best, kind) }) : '',
+
+        // Ступень другая — число прошлого раза читается с поправкой (Р-268)
+        резинка ? смена()[резинка.куда] : '',
+        резинка
+            ? (резинка.сессия
+                ? t('на такой же: {что}', { что: records.describe(резинка.сессия.sets[0], kind) })
+                : t('на такой же ещё не делали'))
+            : ''
     ].filter(Boolean).join(' · ');
 
     /*
@@ -666,7 +685,7 @@ function ориентиры(view, prefill) {
         ` : ''}
 
         <div class="rec-details" id="rec-details" ${ui.raw(разборРаскрыт ? '' : 'hidden')}>
-            ${recordsBlock(view)}
+            ${recordsBlock(view, резинка)}
             ${совет || ''}
         </div>
 
@@ -702,7 +721,7 @@ function ориентиры(view, prefill) {
  * упражнения сил меньше, и сравнение третьего подхода с первым всегда
  * показывало бы спад.
  */
-function deltaLine({ last, kind }, own) {
+function deltaLine({ last, kind, предметы }, own) {
     if (!last) return '';
 
     const current = own[own.length - 1];
@@ -711,13 +730,27 @@ function deltaLine({ last, kind }, own) {
     const delta = records.delta(current, previous, kind);
     if (!delta) return '';
 
+    /*
+     * Другая резинка — другая нагрузка (Р-268). Больше повторений на ступени выше —
+     * прибавка, меньше на ступени ниже — спад; всё остальное без оценки: спад на
+     * резинке выше — не провал, а прирост на резинке ниже — не заслуга. Судить о
+     * ступени можно только когда обе стороны записаны: «выше» без записи — выдумка.
+     */
+    const записаны = (g) => Array.isArray(g) && g.length > 0;
+    const куда = записаны(previous?.gear) && записаны(current.gear) ? inventory.compare(предметы, previous.gear, current.gear) : null;
+    const ступень = куда === 'up' || куда === 'down' || куда === 'other' ? смена()[куда] : '';
+
+    const честно = ступень && !((куда === 'up' && delta.better === true) || (куда === 'down' && delta.better === false))
+        ? null
+        : delta.better;
+
     if (delta.parts.length === 0) {
-        return ui.html`<div class="sess-delta is-same">${t('как в прошлый раз')}</div>`;
+        return ui.html`<div class="sess-delta is-same">${t('как в прошлый раз')}${ступень ? ` · ${ступень}` : ''}</div>`;
     }
 
     return ui.html`
-        <div class="sess-delta ${delta.better === true ? 'is-up' : delta.better === false ? 'is-down' : ''}">
-            ${t('{изменения} к прошлому разу', { изменения: delta.parts.join(', ') })}
+        <div class="sess-delta ${честно === true ? 'is-up' : честно === false ? 'is-down' : ''}">
+            ${t('{изменения} к прошлому разу', { изменения: delta.parts.join(', ') })}${ступень ? ` · ${ступень}` : ''}
         </div>
     `;
 }
@@ -1340,6 +1373,39 @@ function снаряжениеСейчас() {
     if (строка?.step || estimate.external(view.exercises[currentId] || {})) return { gear: [], откуда: null };
 
     return null;
+}
+
+/** Подписи смены ступени: языком, а не стрелкой одной — цвет и стрелка не говорят сами за себя. */
+const смена = () => ({
+    up: t('↑ резинка выше прошлого раза'),
+    down: t('↓ резинка ниже прошлого раза'),
+    other: t('резинка другая, чем в прошлый раз')
+});
+
+/**
+ * Резинка и прошлый раз (Р-268).
+ *
+ * Повторения на разных резинках не сравнить: 42 на жёлтой — не то же, что 42 на красной.
+ * Если прошлый раз шёл на другой ступени, об этом говорится рядом с числом, и называется,
+ * как было на такой же — или что на такой ещё не делали.
+ *
+ * Сказать нечего, и ничего не говорится, когда резинка та же, когда прошлый раз о ней
+ * молчит (запись до инвентаря: «выше» было бы выдумкой) и когда у сегодняшнего подхода
+ * резинки нет. Возвращает null или { куда, сессия }.
+ */
+function околоРезинки(view) {
+    const сейчас = снаряжениеСейчас();
+    if (!сейчас?.gear.length) return null;
+
+    const было = view.last?.sets?.[0]?.gear;
+    const куда = Array.isArray(было) && было.length ? inventory.compare(view.предметы, было, сейчас.gear) : null;
+
+    if (куда !== 'up' && куда !== 'down' && куда !== 'other') return null;
+
+    // Сегодняшние подходы отсеивает lastSession: тренировка, которая идёт, прошлым разом не бывает
+    const те = (view.history || []).filter((x) => inventory.sameGear(x.gear, сейчас.gear));
+
+    return { куда, сессия: records.lastSession(те, view.workout.id) };
 }
 
 /** Строка «Резинка: связка + жёлтая» с точками и дорогой к другой. */

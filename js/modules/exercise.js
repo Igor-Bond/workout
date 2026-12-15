@@ -16,6 +16,7 @@ import { format } from '../core/format.js';
 import { dates } from '../core/dates.js';
 import { kindLabel } from '../core/kinds.js';
 import { isBackground } from '../core/rhythm.js';
+import { currentInventory, резинкиПодходов } from './inventory.js';
 
 const tile = (label, value) => ui.html`<div class="tile"><strong>${value}</strong><span>${label}</span></div>`;
 
@@ -93,10 +94,11 @@ export const exercise = {
             `;
         }
 
-        const [sets, weights, проведённые] = await Promise.all([
+        const [sets, weights, проведённые, предметы] = await Promise.all([
             dbService.listSetsByExercise(record.id),
             dbService.listBodyWeight(),
-            dbService.listWorkouts()
+            dbService.listWorkouts(),
+            currentInventory()
         ]);
 
         if (sets.length === 0) {
@@ -198,10 +200,14 @@ export const exercise = {
         const history = [...byWorkout.entries()].map(([workoutId, own]) => {
             const ordered = [...own].sort((a, b) => a.order - b.order);
 
+            // Резинка рядом с результатом: 42 на жёлтой — не то же, что 42 на красной (Р-268)
+            const резинка = резинкиПодходов(ordered, предметы);
+
             return ui.html`
                 <div class="ex-hist-row">
                     <span class="ex-hist-date">${dates.formatDayLabel(ordered[0].performedAt)}</span>
                     <span class="ex-hist-sets">${records.describeSession(ordered, record.kind)}</span>
+                    ${резинка ? ui.html`<span class="ex-hist-gear">${резинка}</span>` : ''}
                 </div>
             `;
         });

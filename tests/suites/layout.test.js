@@ -39,6 +39,7 @@ import { auth } from '../../js/services/auth.js';
 import { athleteScreen } from '../../js/modules/athlete.js';
 import { inventoryScreen, INVENTORY_KEY } from '../../js/modules/inventory.js';
 import { inventory } from '../../js/core/inventory.js';
+import { plan as planCore } from '../../js/core/plan.js';
 import { calendar } from '../../js/modules/calendar.js';
 import { coach } from '../../js/modules/coach.js';
 import { exercise } from '../../js/modules/exercise.js';
@@ -288,6 +289,101 @@ describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
 
             await проверить(session);
         } finally {
+            await dbService.setSetting(INVENTORY_KEY, null);
+        }
+    });
+
+    /*
+     * Карточка дня говорит, чего не хватает, и подход сравнивает ступени (Р-268).
+     *
+     * Строки длинные по природе: название упражнения, название резинки и цифры в одной
+     * фразе. На сорока точках они обязаны переноситься, а не уезжать за экран.
+     */
+    it('главная: карточка дня с нехваткой и длинными названиями', async () => {
+        const e = await seed({ name: ДЛИННОЕ_ИМЯ });
+        await workout(e, [[10, 60]], { at: Date.now() - 21 * 86400000 });
+
+        const длинная = 'Связка из десяти резинок для упражнений на плечи, спину и руки';
+
+        let inv = inventory.normalize(null);
+        for (const color of ['yellow', 'red', 'green']) {
+            inv = inventory.add(inv, { kind: 'tube', color, name: `Очень длинное название резинки ${color} для проверки переноса`, total: 1 }, 1).inventory;
+        }
+
+        inv = inventory.addBundle(inv, { name: длинная, parts: inv.items.map((i) => ({ item: i.id, count: 1 })) }, 2).inventory;
+        await dbService.setSetting(INVENTORY_KEY, inv);
+
+        const сегодня = new Date();
+        const два = (n) => String(n).padStart(2, '0');
+        const начало = new Date(сегодня.getFullYear(), сегодня.getMonth(), сегодня.getDate() - ((сегодня.getDay() + 6) % 7) - 14);
+        const день = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'][сегодня.getDay()];
+        const имя = ДЛИННОЕ_ИМЯ;
+
+        const текст = [
+            `С ${два(начало.getDate())}.${два(начало.getMonth() + 1)}.${начало.getFullYear()}, 8 недель`,
+            'Этап 1 (недели 1–2): раньше',
+            `${день} ${имя} 6 × 10 (${длинная})`,
+            'Этап 2 (недели 3–8): теперь',
+            `${день} ${имя} 6 × 10 (${длинная} + 3 жёлтые + 2 красные)`
+        ].join('\n');
+
+        await dbService.setSetting('plan', { ...planCore.parse(текст), text: текст });
+
+        try {
+            const вид = await screen(home);
+            const карточка = вид.querySelector('[data-action="today-start"]');
+
+            assert(карточка, 'карточка дня на месте');
+            assert(карточка.querySelector('.rep-meta.is-bad'), 'нехватка названа предупреждением');
+
+            await проверить(home);
+        } finally {
+            await dbService.setSetting('plan', null);
+            await dbService.setSetting(INVENTORY_KEY, null);
+        }
+    });
+
+    it('выполнение: прошлый раз на другой ступени с длинным названием резинки', async () => {
+        const e = await seed({ name: 'Сгибание рук с резинкой' });
+
+        let inv = inventory.normalize(null);
+        for (const color of ['yellow', 'red']) {
+            inv = inventory.add(inv, { kind: 'tube', color, name: `Очень длинное название резинки ${color} для проверки переноса`, total: 2 }, 1).inventory;
+        }
+
+        await dbService.setSetting(INVENTORY_KEY, inv);
+
+        const вчера = await dbService.createWorkout({
+            type: 'Силовая',
+            plan: [{ exerciseId: e.id, plannedSets: 3, targetReps: 30, skipped: false }]
+        });
+
+        await dbService.addSet({
+            workoutId: вчера.id, exerciseId: e.id, order: 1, setNumber: 1, reps: 30,
+            performedAt: Date.now() - 86400000,
+            gear: inventory.toGear(inv, [{ item: inv.items[0].id, count: 1 }])
+        });
+        await dbService.finishWorkout(вчера.id);
+
+        const сегодня = await dbService.createWorkout({
+            type: 'Силовая',
+            plan: [{ exerciseId: e.id, plannedSets: 3, targetReps: 30, skipped: false, step: `очень длинное название резинки yellow для проверки переноса + красная вместо жёлтой` }]
+        });
+
+        await dbService.addSet({
+            workoutId: сегодня.id, exerciseId: e.id, order: 1, setNumber: 1, reps: 22,
+            gear: inventory.toGear(inv, [{ item: inv.items[1].id, count: 1 }])
+        });
+
+        try {
+            const вид = await screen(session);
+
+            assert(вид.querySelector('.rec-brief').textContent.includes('резинка'), 'в кратком ориентире сказано про резинку');
+            assert(вид.querySelector('.sess-delta'), 'строка «к прошлому разу» на месте');
+
+            await проверить(session);
+        } finally {
+            await dbService.finishWorkout(сегодня.id);
             await dbService.setSetting(INVENTORY_KEY, null);
         }
     });

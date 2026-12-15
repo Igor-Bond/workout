@@ -43,6 +43,8 @@ await import('./suites/athlete.test.js');
 await import('./suites/inventory.test.js');
 await import('./suites/inventory-screen.test.js');
 await import('./suites/inventory-gear.test.js');
+await import('./suites/inventory-check.test.js');
+await import('./suites/inventory-card.test.js');
 await import('./suites/inventory-session.test.js');
 await import('./suites/reserve.test.js');
 await import('./suites/prompt.test.js');
