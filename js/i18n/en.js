@@ -687,6 +687,8 @@ export const EN = {
 
     // Разделы
     'Разделы приложения': 'App sections',
+    'Сведения за месяц': 'Month at a glance',
+    'Открыть целиком': 'Open in full',
     'О вас': 'About you',
     'Первые шаги': 'First steps',
     'Что успел попробовать': 'What you got to try',

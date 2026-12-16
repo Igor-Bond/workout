@@ -699,7 +699,57 @@ const МУТАНТЫ = {
     M259: ["js/modules/month.js", "if (!занятий && !подходов && !вес) return '';", ""],
 
     // Столбики занятий рисуются без занятий
-    M260: ["js/modules/month.js", "const занятий = totals.workouts > 0;", "const занятий = true;"]
+    M260: ["js/modules/month.js", "const занятий = totals.workouts > 0;", "const занятий = true;"],
+
+    // ===== Боковая колонка «Месяц» (§70, Р-271) =====
+
+    // Колонка стоит и на экранах, где нужно сосредоточиться
+    M261: ["js/app.js", "if (!wide || screen?.panel === false) return спрятать();", "if (!wide) return спрятать();"],
+
+    // Колонка стоит и в узком окне
+    M262: ["js/app.js", "if (!wide || screen?.panel === false) return спрятать();", "if (screen?.panel === false) return спрятать();"],
+
+    // Устаревший ответ колонки перекрывает свежий
+    M263: ["js/app.js", "if (моя !== поколениеКолонки) return;", ""],
+
+    // Пустой месяц оставляет пустую колонку и место под неё
+    M264: ["js/app.js", "if (!разметка) return спрятать();", ""],
+
+    // Одинаковую разметку колонки подставляют заново
+    M265: ["js/app.js", "if (поставлено.get(место) !== разметка) {", "if (true) {"],
+
+    // Раскрытое в колонке закрывается при новых данных
+    M266: ["js/app.js", "for (const i of раскрыто) if (списки[i]) списки[i].open = true;", ""],
+
+    // Каркас не узнаёт, что колонка есть
+    M267: ["js/app.js", "        каркас.classList.add('has-side');\n    },", "    },"],
+
+    // Колонка прячется, но каркас остаётся поделённым надвое
+    M268: ["js/app.js", "            каркас.classList.remove('has-side');\n", ""],
+
+    // Сам «Месяц» тоже получает колонку
+    M269: ["js/modules/month.js", "    panel: false,\n", ""],
+
+    // Колонка уезжает вместе с экраном или встаёт ниже заголовка
+    M270: ["css/style.css", "        position: sticky;\n        top: 0;\n        max-height: calc(var(--app-height)", "        position: sticky;\n        top: 32px;\n        max-height: calc(var(--app-height)"],
+
+    // Правила колонки включаются на окне уже порога
+    M271: ["css/style.css", "@media (min-width: 1480px) {\n    .content.has-side {", "@media (min-width: 1000px) {\n    .content.has-side {"],
+
+    // Без класса каркаса колонка видна всегда
+    M272: ["css/style.css", ".side { display: none; }", ".side { display: block; }"],
+
+    // Основная колонка отдаёт ширину боковой
+    M273: ["css/style.css", "grid-template-columns: minmax(0, var(--content)) 380px;", "grid-template-columns: 1fr 380px;"],
+
+    // Колонка забывает про собственную высоту и выезжает за окно
+    M274: ["css/style.css", "        max-height: calc(var(--app-height) - var(--keyboard-inset) - 64px);\n        overflow-y: auto;", "        overflow-y: auto;"],
+
+    // Порог в приложении расходится со стилями
+    M275: ["js/app.js", "const ШИРОКО = '(min-width: 1480px)';", "const ШИРОКО = '(min-width: 1200px)';"],
+
+    // Ошибка сборки колонки роняет отрисовку и не попадает в журнал
+    M276: ["js/app.js", "            journal.add(e, '[Колонка] Месяц');\n", ""]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

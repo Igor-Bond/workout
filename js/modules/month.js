@@ -15,6 +15,10 @@
  *
  * За каждым числом есть объяснение: «Откуда числа» раскрывается на месте и ничего
  * не перерисовывает (§66, Р-142) — это обычный <details>, ему состояние не нужно.
+ *
+ * Те же карточки стоят и боковой колонкой на широком экране (§70, Р-271). Собирает их
+ * одна функция: колонка не знает ни одного числа, которого нет на экране, и разойтись
+ * им негде.
  */
 
 import { ui } from '../core/ui.js';
@@ -434,33 +438,55 @@ function изменилось(строки) {
     `;
 }
 
+/**
+ * Карточки месяца: окно, пусто ли в нём и готовая разметка четырёх карточек.
+ *
+ * Общая часть экрана и колонки (Р-271). Шапка и ссылки у них свои: экран ведёт назад к
+ * статистике и к «Кондициям», колонка — только вперёд, на экран целиком.
+ */
+async function собрать() {
+    const [итог, план, предметы] = await Promise.all([
+        итогСтроками(),
+        currentPlan(),
+        currentInventory()
+    ]);
+
+    const { сводки, подходы, упражнения, замеры, еда } = итог;
+    const окно = month.window(Date.now());
+    const словарь = Object.fromEntries(упражнения.map((e) => [e.id, e]));
+    const дни = month.planDays(план, окно);
+    const планЕсть = дни.some((d) => d.session);
+
+    const таблица = month.weekly({
+        window: окно, entries: сводки, sets: подходы, days: дни,
+        weights: замеры, meals: еда, goal: итог.цель
+    });
+
+    const упр = month.exercises({ window: окно, entries: сводки, sets: подходы, exercises: словарь, inv: предметы });
+    const расхождения = month.gaps({ window: окно, entries: сводки, sets: подходы, exercises: словарь });
+
+    return {
+        окно,
+        пусто: пустоЗаМесяц(таблица),
+        карточки: ui.html`
+            ${потаблица(таблица, планЕсть, month.weights({ window: окно, weights: замеры }))}
+            ${поПлану({ gaps: расхождения, totals: таблица.totals, shifted: таблица.shifted }, планЕсть)}
+            ${прогресс(упр, предметы)}
+            ${изменилось(итог.строки)}
+        `
+    };
+}
+
 export const monthScreen = {
 
     title: 'Месяц',
     nav: 'stats',
 
+    // Сам «Месяц» колонкой не дублируется: на нём то же самое, только шире (Р-271)
+    panel: false,
+
     async render() {
-        const [итог, план, предметы] = await Promise.all([
-            итогСтроками(),
-            currentPlan(),
-            currentInventory()
-        ]);
-
-        const { сводки, подходы, упражнения, замеры, еда } = итог;
-        const окно = month.window(Date.now());
-        const словарь = Object.fromEntries(упражнения.map((e) => [e.id, e]));
-        const дни = month.planDays(план, окно);
-        const планЕсть = дни.some((d) => d.session);
-
-        const таблица = month.weekly({
-            window: окно, entries: сводки, sets: подходы, days: дни,
-            weights: замеры, meals: еда, goal: итог.цель
-        });
-
-        const упр = month.exercises({ window: окно, entries: сводки, sets: подходы, exercises: словарь, inv: предметы });
-        const расхождения = month.gaps({ window: окно, entries: сводки, sets: подходы, exercises: словарь });
-
-        const пусто = пустоЗаМесяц(таблица);
+        const { окно, пусто, карточки } = await собрать();
 
         const шапка = ui.title(t('Месяц'), t('{от} – {до}: четыре недели по семь полных дней, сегодня не считается', {
             от: dates.formatShort(окно.from),
@@ -485,15 +511,35 @@ export const monthScreen = {
         return ui.html`
             ${шапка}
 
-            ${потаблица(таблица, планЕсть, month.weights({ window: окно, weights: замеры }))}
-            ${поПлану({ gaps: расхождения, totals: таблица.totals, shifted: таблица.shifted }, планЕсть)}
-            ${прогресс(упр, предметы)}
-            ${изменилось(итог.строки)}
+            ${карточки}
 
             ${ссылки}
         `;
     }
 };
+
+/**
+ * Боковая колонка «Месяц» (§70, Р-271): те же карточки без шапки экрана и без ссылок
+ * назад, зато со ссылкой на экран целиком. За месяц ничего не записано — пустая строка:
+ * колонка с «записей нет» на каждом экране была бы шумом, а не ответом.
+ */
+export async function monthPanel() {
+    const { окно, пусто, карточки } = await собрать();
+
+    if (пусто) return '';
+
+    return ui.html`
+        <div class="side-head">
+            <div>
+                <div class="side-title">${t('Месяц')}</div>
+                <div class="side-sub">${dates.formatShort(окно.from)} – ${dates.formatShort(dates.addDays(окно.to, -1))}</div>
+            </div>
+            <button class="btn btn-ghost side-open" data-action="nav" data-screen="month">${t('Открыть целиком')}</button>
+        </div>
+
+        ${карточки}
+    `;
+}
 
 /** Пусто ли за все четыре недели: ни занятий, ни веса, ни еды. */
 function пустоЗаМесяц({ weeks, totals }) {

@@ -1600,6 +1600,10 @@ export const session = {
     title: 'Выполнение',
     nav: 'workout',
 
+    // Экран, где нужно сосредоточиться или где те же числа уже на странице:
+    // колонка «Месяц» тут лишняя (Р-271)
+    panel: false,
+
     async render() {
         view = await load();
 

@@ -131,6 +131,10 @@ export const surveyScreen = {
     title: 'Отзыв',
     nav: 'profile',
 
+    // Экран, где нужно сосредоточиться или где те же числа уже на странице:
+    // колонка «Месяц» тут лишняя (Р-271)
+    panel: false,
+
     async render() {
         if (!about) about = await feedback.about().catch(() => ({}));
 

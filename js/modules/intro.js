@@ -640,6 +640,10 @@ export const intro = {
     title: 'Знакомство',
     nav: 'workout',
 
+    // Экран, где нужно сосредоточиться или где те же числа уже на странице:
+    // колонка «Месяц» тут лишняя (Р-271)
+    panel: false,
+
     async render() {
         const состояние = await dbService.getSetting(INTRO_KEY, null);
 

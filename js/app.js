@@ -25,7 +25,7 @@ import { exercise } from './modules/exercise.js';
 import { exercises } from './modules/exercises.js';
 import { shares } from './modules/shares.js';
 import { condition } from './modules/condition.js';
-import { monthScreen } from './modules/month.js';
+import { monthScreen, monthPanel } from './modules/month.js';
 import { planner } from './modules/planner.js';
 import { athleteScreen } from './modules/athlete.js';
 import { inventoryScreen } from './modules/inventory.js';
@@ -111,6 +111,30 @@ let current = null;
  */
 let поколение = 0;
 let заглушка = 0;
+
+/**
+ * С какой ширины окна справа от экрана встаёт колонка «Месяц» (Р-271).
+ *
+ * Считается от того, что должно поместиться: меню 230, поля по 28, основная колонка
+ * 760 (её ширину колонка не отнимает ни у кого), зазор 28 и сама колонка 380. Всего
+ * 1454, с запасом на полосу прокрутки и дробный масштаб — 1480. Число то же, что в
+ * css/style.css у `.side`: там оно прячет колонку, если окно сузилось быстрее, чем
+ * приложение успело это заметить.
+ */
+const ШИРОКО = '(min-width: 1480px)';
+
+/** Окно достаточно широкое для колонки. Без matchMedia — нет: телефон по умолчанию. */
+const широко = () => typeof matchMedia === 'function' && matchMedia(ШИРОКО).matches;
+
+/** Номер последней начатой отрисовки колонки — как у экрана: устаревший ответ выбрасывается. */
+let поколениеКолонки = 0;
+
+/**
+ * Что в колонке поставлено последним. Сравнивать с `innerHTML` нельзя: браузер переписывает
+ * разметку по-своему, а раскрытое человеком добавляет в неё `open`, и «та же» разметка
+ * никогда не совпала бы сама с собой.
+ */
+const поставлено = new WeakMap();
 
 /** Разбор адреса: #/exercise/abc → { name: 'exercise', params: ['abc'] } */
 function parseRoute() {
@@ -281,6 +305,10 @@ export const app = {
 
         screen.mount?.(route.params);
 
+        // Колонка справа собирается отдельно и не задерживает экран: она готова позже
+        // или не нужна вовсе, а экран перед ней виноват быть не должен (Р-271)
+        app.renderSide(screen);
+
         // Полоса возврата к знакомству (Р-94): человек ушёл с него на чужой
         // экран, и без неё остальные шаги ему больше не встретятся
         app.renderIntroBanner(route.name);
@@ -406,10 +434,88 @@ export const app = {
         });
     },
 
+    /**
+     * Боковая колонка «Месяц» (§70, Р-271).
+     *
+     * Стоит справа, когда окно широкое, экран не из тех, где нужно сосредоточиться
+     * (выполнение, интервалы, знакомство, опрос, сам «Месяц» и «Кондиции», где те же
+     * строки уже на экране), и за месяц есть что сказать. Во всех остальных случаях её
+     * нет, и каркас не оставляет под неё места.
+     *
+     * Настройки нужны проверкам: они передают окно, место и каркас сами и не зависят
+     * ни от ширины страницы проверок, ни от разметки приложения.
+     */
+    async renderSide(screen, { wide = широко(), место = document.getElementById('side'), каркас = document.querySelector('.content') } = {}) {
+        if (!место || !каркас) return;
+
+        const моя = ++поколениеКолонки;
+
+        const спрятать = () => {
+            место.hidden = true;
+            место.innerHTML = '';
+            поставлено.delete(место);
+            каркас.classList.remove('has-side');
+        };
+
+        if (!wide || screen?.panel === false) return спрятать();
+
+        let разметка = '';
+
+        try {
+            разметка = String(await monthPanel());
+        } catch (e) {
+            // Колонка — довесок: её сбой не должен ломать экран, но и молчать о нём нельзя
+            console.error('[Колонка] Ошибка отрисовки «Месяца»:', e);
+            journal.add(e, '[Колонка] Месяц');
+        }
+
+        // Пока собиралась, началась другая отрисовка: этот ответ устарел
+        if (моя !== поколениеКолонки) return;
+
+        if (!разметка) return спрятать();
+
+        /*
+         * Одинаковую разметку не подставляем заново, а на новой раскрытое остаётся
+         * раскрытым (Р-76, Р-142).
+         *
+         * Колонка стоит на каждом экране и обновляется после каждого действия.
+         * Человек раскрыл «Откуда числа» — перерисовка, ничего в колонке не
+         * изменившая, не вправе его закрывать. Изменившая — тоже: раскрытое
+         * запоминается по номеру и раскрывается снова.
+         */
+        if (поставлено.get(место) !== разметка) {
+            const раскрыто = [...место.querySelectorAll('details')]
+                .map((d, i) => (d.open ? i : -1))
+                .filter((i) => i >= 0);
+
+            место.innerHTML = разметка;
+
+            const списки = место.querySelectorAll('details');
+
+            for (const i of раскрыто) if (списки[i]) списки[i].open = true;
+
+            поставлено.set(место, разметка);
+        }
+
+        // Имя ориентира для читалки с экрана — голосом языка страницы (Р-260)
+        место.setAttribute('aria-label', t('Сведения за месяц'));
+
+        место.hidden = false;
+        каркас.classList.add('has-side');
+    },
+
     init() {
         app.translateStatic();
 
         window.addEventListener('hashchange', () => app.render());
+
+        // Окно расширилось или сузилось: колонка появляется или уходит без перехода
+        if (typeof matchMedia === 'function') {
+            matchMedia(ШИРОКО).addEventListener?.('change', () => {
+                if (current) app.renderSide(current.screen);
+            });
+        }
+
         install.onChange(() => app.renderInstallBanner());
 
         app.renderInstallBanner();

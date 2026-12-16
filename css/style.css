@@ -4144,3 +4144,71 @@ button.ex-name:active { color: var(--accent); }
 
 .month-why[open] > summary { color: var(--accent); }
 .month-why .guide-body { padding: 0 0 4px; font-size: 0.8125rem; }
+
+/* ================== БОКОВАЯ КОЛОНКА «МЕСЯЦ» (§70, Р-271) ================== */
+
+/*
+ * Колонка справа от экрана, на широком окне и только на нём.
+ *
+ * Ниже порога её нет, даже если приложение ещё не заметило, что окно сузилось: порог тот
+ * же, что в app.js (ШИРОКО). Основная колонка остаётся в своих 760 и к меню прижата
+ * по-прежнему — колонка занимает то место, которое раньше пустовало справа, и никому
+ * ничего не отнимает.
+ */
+.side { display: none; }
+
+@media (min-width: 1480px) {
+    .content.has-side {
+        display: grid;
+        grid-template-columns: minmax(0, var(--content)) 380px;
+        column-gap: 28px;
+        align-content: start;
+    }
+
+    .content.has-side > .banners { grid-column: 1 / -1; }
+    .content.has-side > .screen { grid-column: 1; grid-row: 2; }
+
+    /*
+     * Стоит на месте, пока экран прокручивается, и прокручивается сама, если длиннее окна.
+     *
+     * Верхний отступ у колонки нулевой, потому что липнет она к краю области *за вычетом* отступа
+     * каркаса: те же 32 точки, что у заголовка экрана, браузер прибавляет сам. Ненулевой дал бы
+     * 64, и колонка при прокрутке стояла бы ниже заголовка. Низ оставлен таким же: высота
+     * окна минус отступы каркаса сверху и снизу. Полосы нет, как и у каркаса (Р-78): колесо,
+     * тачпад и клавиши работают по-прежнему.
+     */
+    .content.has-side > .side {
+        display: block;
+        grid-column: 2;
+        grid-row: 2;
+        align-self: start;
+        position: sticky;
+        top: 0;
+        max-height: calc(var(--app-height) - var(--keyboard-inset) - 64px);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+    }
+
+    .content.has-side > .side::-webkit-scrollbar { width: 0; height: 0; }
+}
+
+.side-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.side-title { font-size: 1.125rem; font-weight: 700; }
+.side-sub { margin-top: 2px; font-size: 0.75rem; color: var(--text-dim); }
+
+.side-open {
+    width: auto;
+    flex: none;
+    margin: 0;
+    min-height: 36px;
+    padding: 8px 12px;
+    font-size: 0.75rem;
+}

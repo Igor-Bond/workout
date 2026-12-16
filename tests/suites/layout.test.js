@@ -17,7 +17,7 @@
  */
 
 import { describe, it, assert, equal } from '../runner.js';
-import { наТелефоне, самопроверка, опустить, докРамы, ТЕЛЕФОН } from '../helpers/layout.js';
+import { наТелефоне, наШироком, самопроверка, опустить, докРамы, ТЕЛЕФОН } from '../helpers/layout.js';
 import { seed, workout, screen } from '../helpers/dom.js';
 import { dbService } from '../../js/services/db.js';
 import { config } from '../../js/config.js';
@@ -28,7 +28,7 @@ import { home } from '../../js/modules/home.js';
 import { history } from '../../js/modules/history.js';
 import { stats } from '../../js/modules/stats.js';
 import { condition } from '../../js/modules/condition.js';
-import { monthScreen } from '../../js/modules/month.js';
+import { monthScreen, monthPanel } from '../../js/modules/month.js';
 import { summary } from '../../js/modules/summary.js';
 import { session } from '../../js/modules/session.js';
 import { intervalScreen } from '../../js/modules/interval.js';
@@ -551,6 +551,104 @@ describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
      * шире окна: колонки одной ширины, а лишнее прокручивается внутри обёртки.
      */
     it('«Месяц»: длинные названия, резинка, таблица с планом, весом и едой', async () => {
+        await засеятьМесяц();
+
+        try {
+            const вид = await screen(monthScreen);
+
+            assert(вид.querySelector('.month-ex'), 'строка упражнения на месте — иначе мерить нечего');
+            assert(вид.querySelector('.month-table'), 'и таблица по неделям тоже');
+
+            await проверить(monthScreen);
+        } finally {
+            await dbService.setSetting(INVENTORY_KEY, null);
+        }
+    });
+
+    const ЭКРАН_ДЛЯ_ШИРИНЫ = '<div class="card"><div class="card-title">Главный экран</div><p>Основная колонка: её ширина не должна зависеть от боковой.</p><div style="height: 3000px"></div></div>';
+
+    /*
+     * Колонка «Месяц» на широком окне (Р-271).
+     *
+     * Каркас берётся из настоящего index.html, а стили — из настоящего style.css: колонка
+     * живёт в их взаимодействии, и свой каркас в проверке можно подогнать под вёрстку.
+     * Меряется то, ради чего всё затевалось: основная колонка не сдвинулась и не сузилась,
+     * колонка встала справа и ничего не вынесла за край, а на окне уже порога её нет вовсе.
+     */
+    it('Колонка «Месяц»: основная колонка не сдвигается, справа встаёт колонка и не торчит', async () => {
+        await засеятьМесяц();
+
+        try {
+            const колонка = String(await monthPanel());
+            const экран = ЭКРАН_ДЛЯ_ШИРИНЫ;
+
+            assert(колонка.includes('month-card'), 'колонка собрана — иначе мерить нечего');
+
+            const без = await наШироком({ экран, ширина: 1600 });
+            const с = await наШироком({ экран, колонка, ширина: 1600 });
+
+            assert(с.колонкаВидна, 'на широком окне колонка видна');
+            equal(Math.round(с.экран.width), Math.round(без.экран.width),
+                `основная колонка с боковой стала ${с.экран.width}, а без неё была ${без.экран.width}`);
+            equal(Math.round(с.экран.left), Math.round(без.экран.left), 'и с места не сдвинулась');
+            equal(Math.round(с.колонка.left - с.экран.right), 28,
+                `колонка стоит вплотную к экрану через зазор в 28, а не у края окна: экран до ${с.экран.right}, колонка с ${с.колонка.left}`);
+            assert(с.колонка.right <= с.поле.right + 1, `колонка вылезла за каркас: ${с.колонка.right} при ${с.поле.right}`);
+            assert(с.колонка.width >= 340 && с.колонка.width <= 400, `ширина колонки ${с.колонка.width}`);
+            equal(с.лишку, 0, 'каркас не должен получить горизонтальную прокрутку');
+            assert(с.прокручено > 0, 'каркас прокручивается — иначе липкость не проверить');
+            equal(с.колонкаСверху.после, Math.round(с.экран.top - с.поле.top),
+                `колонка при прокрутке стоит не вровень с заголовком экрана: на ${с.колонкаСверху.после}, а экран на ${Math.round(с.экран.top - с.поле.top)}`);
+            equal(с.торчатВКолонке.join(', '), '', 'ничто в колонке не торчит за её край');
+            equal(с.тесноВКолонке.join(', '), '', 'и таблица в колонке не прокручивается вбок');
+        } finally {
+            await dbService.setSetting(INVENTORY_KEY, null);
+        }
+    });
+
+    /*
+     * Колонка длиннее окна: прокручивается сама, а не уезжает и не обрезается.
+     *
+     * Без своей высоты липкая колонка выше окна встаёт верхом к верху, а низ её остаётся
+     * за краем и недоступен: прокрутить нечем. Длина нарочная — настоящая колонка в этой
+     * проверке может оказаться и короче окна, и тогда она ничего бы не доказала.
+     */
+    it('Колонка «Месяц»: длиннее окна — прокручивается сама и не уезжает с прокруткой экрана', async () => {
+        const длинная = '<div class="card">начало</div><div style="height: 3000px"></div><div class="card">конец</div>';
+
+        const с = await наШироком({ экран: ЭКРАН_ДЛЯ_ШИРИНЫ, колонка: длинная, ширина: 1600 });
+        const окно = с.поле.height;
+
+        assert(с.колонка.height <= окно - 63,
+            `колонка выше окна и обрезана: ${с.колонка.height} при окне ${окно} и отступах каркаса по 32`);
+        assert(с.колонка.height > 500, `колонка слишком низкая, чтобы что-то доказать: ${с.колонка.height}`);
+        assert(с.прокручено > 0, 'каркас прокручивается — иначе липкость не проверить');
+        equal(с.колонкаСверху.после, Math.round(с.экран.top - с.поле.top),
+            'и стоит вровень с заголовком экрана, а не ниже него');
+    });
+
+    it('Колонка «Месяц»: на окне уже порога и без класса каркаса её нет, а экран прежний', async () => {
+        await засеятьМесяц();
+
+        try {
+            const колонка = String(await monthPanel());
+            const экран = ЭКРАН_ДЛЯ_ШИРИНЫ;
+
+            const узкое = await наШироком({ экран, колонка, ширина: 1400 });
+            const прежнее = await наШироком({ экран, ширина: 1400 });
+
+            assert(!узкое.колонкаВидна, 'ниже порога колонка скрыта стилем, даже если приложение не успело её убрать');
+            equal(Math.round(узкое.экран.width), Math.round(прежнее.экран.width), 'экран прежней ширины');
+
+            const безКласса = await наШироком({ экран, колонка, ширина: 1600, класс: false });
+
+            assert(!безКласса.колонкаВидна, 'без класса у каркаса колонка не встаёт и на широком');
+        } finally {
+            await dbService.setSetting(INVENTORY_KEY, null);
+        }
+    });
+
+    async function засеятьМесяц() {
         const e = await seed({ name: ДЛИННОЕ_ИМЯ, kind: 'reps' });
         const жёлтая = [{ kind: 'tube', color: 'yellow', count: 1 }];
         const красная = [{ kind: 'tube', color: 'red', count: 1 }];
@@ -581,18 +679,7 @@ describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
         let inv = inventory.normalize(null);
         for (const color of ['yellow', 'red']) inv = inventory.add(inv, { kind: 'tube', color, total: 2 }, 1).inventory;
         await dbService.setSetting(INVENTORY_KEY, inv);
-
-        try {
-            const вид = await screen(monthScreen);
-
-            assert(вид.querySelector('.month-ex'), 'строка упражнения на месте — иначе мерить нечего');
-            assert(вид.querySelector('.month-table'), 'и таблица по неделям тоже');
-
-            await проверить(monthScreen);
-        } finally {
-            await dbService.setSetting(INVENTORY_KEY, null);
-        }
-    });
+    }
 
     /*
      * Проверка обязана уметь падать: рама, которая ничего не меряет, о любой

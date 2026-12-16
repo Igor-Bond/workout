@@ -618,6 +618,8 @@ export const DE = {
 
     // Разделы
     'Разделы приложения': 'Bereiche der App',
+    'Сведения за месяц': 'Der Monat im Überblick',
+    'Открыть целиком': 'Vollständig öffnen',
     'О вас': 'Über dich',
     'Первые шаги': 'Erste Schritte',
     'Что успел попробовать': 'Was du ausprobiert hast',

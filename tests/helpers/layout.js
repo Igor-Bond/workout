@@ -271,3 +271,88 @@ export function опустить() {
     рама = null;
     готова = null;
 }
+
+
+/**
+ * Каркас на ширине компьютера с боковой колонкой (Р-271).
+ *
+ * Каркас берётся из настоящего `index.html`, как у меню выше: своей разметкой колонку
+ * можно подогнать под вёрстку, а вёрстку — под неё, и в приложении окажется иначе. Экран
+ * и колонка подставляются так же, как это делает приложение: разметка внутрь, а
+ * каркасу — класс `has-side`, когда колонка есть.
+ *
+ * Возвращает ширины и края того, что должно остаться на месте: основной колонки (её
+ * ширину не трогаем) и самой боковой, и сколько содержимого торчит за окно.
+ */
+export async function наШироком({ экран = '', колонка = '', ширина = 1500, класс = true } = {}) {
+    const css = await (await fetch(new URL('../css/style.css', location.href).href, { cache: 'no-store' })).text();
+    const страница = await (await fetch(new URL('../index.html', location.href).href, { cache: 'no-store' })).text();
+    const каркас = страница.match(/<div class="shell">[\s\S]*?(?=<div id="dialog-root">)/)[0];
+
+    const окно = document.createElement('iframe');
+
+    окно.width = String(ширина);
+    окно.height = '900';
+    окно.style.cssText = 'position:fixed;left:-9999px;top:0;border:0;';
+
+    окно.srcdoc = `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8">
+        <style>${css}</style></head><body>${каркас}</body></html>`;
+
+    await new Promise((resolve) => {
+        окно.addEventListener('load', resolve, { once: true });
+        document.body.appendChild(окно);
+    });
+
+    const док = окно.contentWindow.document;
+    const место = док.getElementById('screen');
+    const бок = док.getElementById('side');
+    const поле = док.querySelector('.content');
+
+    место.innerHTML = String(экран);
+
+    if (колонка) {
+        бок.innerHTML = String(колонка);
+        бок.hidden = false;
+        if (класс) поле.classList.add('has-side');
+    }
+
+    for (const узел of док.querySelectorAll('#screen details, #side details')) узел.open = true;
+
+    const сверху = () => бок.getBoundingClientRect().top - поле.getBoundingClientRect().top;
+    const доПрокрутки = сверху();
+
+    // Прокручивается каркас, а не страница (Р-70): колонка, что липнет к краю, остаётся на месте
+    поле.scrollTop = 500;
+
+    const послеПрокрутки = сверху();
+    const прокручено = поле.scrollTop;
+
+    поле.scrollTop = 0;
+
+    const рамка = (el) => {
+        const { left, right, width, top, height } = el.getBoundingClientRect();
+        return { left, right, width, top, height };
+    };
+
+    const итог = {
+        экран: рамка(место),
+        колонка: рамка(бок),
+        колонкаВидна: окно.contentWindow.getComputedStyle(бок).display !== 'none',
+        колонкаСверху: { до: Math.round(доПрокрутки), после: Math.round(послеПрокрутки) },
+        прокручено,
+        поле: рамка(поле),
+        лишку: Math.max(0, поле.scrollWidth - поле.clientWidth),
+        // Таблице тесно в своей прокрутке — как `тесно` у телефона (Р-260)
+        тесноВКолонке: [...бок.querySelectorAll('.month-scroll, .table-scroll')]
+            .filter((el) => el.scrollWidth > el.clientWidth + 1)
+            .map((el) => `${el.scrollWidth} в ${el.clientWidth}`),
+        торчатВКолонке: [...бок.querySelectorAll('*')]
+            .filter((el) => el.getBoundingClientRect().right > бок.getBoundingClientRect().right + 1)
+            .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]}`)
+            .slice(0, 6)
+    };
+
+    окно.remove();
+
+    return итог;
+}
