@@ -677,7 +677,7 @@ export const progress = {
     adherence(days = [], done = new Set(), { from = null, to = null } = {}) {
         const прошедшие = days.filter((d) => d.session).sort((a, b) => a.day - b.day);
 
-        if (прошедшие.length === 0) return { planned: 0, done: 0, sessions: 0, shifted: 0 };
+        if (прошедшие.length === 0) return { planned: 0, done: 0, sessions: 0, shifted: 0, closed: [] };
 
         /*
          * Попадание считается с допуском в день (Р-120), но в два захода
@@ -757,6 +757,13 @@ export const progress = {
 
         const sessions = [...done].filter((d) => d >= от && d <= до).length;
 
-        return { planned: прошедшие.length, done: попали, sessions, shifted: сдвинуто };
+        /*
+         * И какие именно дни плана закрыты (Р-269): «Месяц» делит те же четыре недели
+         * по неделям, и считать их заново с допуском в день значило бы закрыть одну
+         * тренировку дважды — на стыке недель её забрали бы оба соседних дня.
+         */
+        const закрытые = прошедшие.filter((_, i) => закрыт[i]).map((d) => d.day);
+
+        return { planned: прошедшие.length, done: попали, sessions, shifted: сдвинуто, closed: закрытые };
     }
 };

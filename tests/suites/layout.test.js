@@ -28,6 +28,7 @@ import { home } from '../../js/modules/home.js';
 import { history } from '../../js/modules/history.js';
 import { stats } from '../../js/modules/stats.js';
 import { condition } from '../../js/modules/condition.js';
+import { monthScreen } from '../../js/modules/month.js';
 import { summary } from '../../js/modules/summary.js';
 import { session } from '../../js/modules/session.js';
 import { intervalScreen } from '../../js/modules/interval.js';
@@ -39,6 +40,7 @@ import { auth } from '../../js/services/auth.js';
 import { athleteScreen } from '../../js/modules/athlete.js';
 import { inventoryScreen, INVENTORY_KEY } from '../../js/modules/inventory.js';
 import { inventory } from '../../js/core/inventory.js';
+import { dates } from '../../js/core/dates.js';
 import { plan as planCore } from '../../js/core/plan.js';
 import { calendar } from '../../js/modules/calendar.js';
 import { coach } from '../../js/modules/coach.js';
@@ -538,6 +540,58 @@ describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
         assert(рамка.left >= 0 && рамка.right <= ТЕЛЕФОН,
             `полоса торчит за край: ${рамка.left}…${рамка.right}`);
         assert(рамка.top >= 0, 'и не уходит выше окна');
+    });
+
+    /*
+     * «Месяц» (Р-269): таблица по неделям, строки упражнений и «откуда числа».
+     *
+     * Длинное название упражнения стоит слева, а справа — «↑ 34 повт. → 41 повт. · резинка
+     * выше»: вместе они на узкий экран в одну строку не помещаются, и строка обязана
+     * переноситься. Таблица с планом, весом и едой — пять строк по четыре недели — не
+     * шире окна: колонки одной ширины, а лишнее прокручивается внутри обёртки.
+     */
+    it('«Месяц»: длинные названия, резинка, таблица с планом, весом и едой', async () => {
+        const e = await seed({ name: ДЛИННОЕ_ИМЯ, kind: 'reps' });
+        const жёлтая = [{ kind: 'tube', color: 'yellow', count: 1 }];
+        const красная = [{ kind: 'tube', color: 'red', count: 1 }];
+
+        const день = (n) => dates.addDays(dates.startOfDay(Date.now()), -n) + 12 * 3600000;
+
+        for (const [n, reps, gear] of [[20, 342, жёлтая], [2, 418, [...жёлтая, ...красная]]]) {
+            const w = await dbService.createWorkout({
+                type: 'Силовая',
+                plan: [{ exerciseId: e.id, plannedSets: 2, targetReps: reps, skipped: false }]
+            });
+
+            for (let i = 0; i < 2; i++) {
+                await dbService.addSet({
+                    workoutId: w.id, exerciseId: e.id, order: i + 1, setNumber: i + 1,
+                    reps, gear, performedAt: день(n) + i * 60000
+                });
+            }
+
+            await dbService.updateWorkout(w.id, { startedAt: день(n) });
+            await dbService.finishWorkout(w.id, день(n) + 1800000);
+        }
+
+        await dbService.setBodyWeight({ at: день(25), weight: 84.6 });
+        await dbService.setBodyWeight({ at: день(3), weight: 1183.5 });
+        await dbService.addIntake({ at: день(10), kcal: 22310 });
+
+        let inv = inventory.normalize(null);
+        for (const color of ['yellow', 'red']) inv = inventory.add(inv, { kind: 'tube', color, total: 2 }, 1).inventory;
+        await dbService.setSetting(INVENTORY_KEY, inv);
+
+        try {
+            const вид = await screen(monthScreen);
+
+            assert(вид.querySelector('.month-ex'), 'строка упражнения на месте — иначе мерить нечего');
+            assert(вид.querySelector('.month-table'), 'и таблица по неделям тоже');
+
+            await проверить(monthScreen);
+        } finally {
+            await dbService.setSetting(INVENTORY_KEY, null);
+        }
     });
 
     /*

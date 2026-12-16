@@ -3974,3 +3974,155 @@ button.ex-name:active { color: var(--accent); }
     overflow-wrap: anywhere;
     text-align: left;
 }
+
+/* ================== МЕСЯЦ (§70, Р-269) ================== */
+
+/*
+ * Таблица по неделям: подписи слева, четыре недели справа.
+ *
+ * Колонки одной ширины (table-layout: fixed), а числа выровнены по цифрам:
+ * неделя сверху вниз читается столбцом, и пляшущая ширина цифр мешала бы сравнивать.
+ * Узкий телефон не растягивает карточку: широкое прокручивается внутри своей
+ * обёртки, а не уносит за край всю страницу (§31).
+ */
+.month-scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+}
+
+.month-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 0.8125rem;
+}
+
+.month-table th,
+.month-table td {
+    padding: 6px 2px;
+    border-top: 1px solid var(--line);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.month-table thead th {
+    border-top: none;
+    color: var(--text-dim);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+.month-table tbody th {
+    padding-right: 6px;
+    text-align: left;
+    color: var(--text-dim);
+    font-weight: 400;
+    overflow-wrap: break-word;
+}
+
+/*
+ * Ширину колонок при table-layout: fixed задаёт первый ряд, то есть шапка (Р-269).
+ *
+ * Ширина, написанная на подписях строк, ниже по таблице не действует: подпись
+ * «Подходов» оказывалась в колонке в пятую часть окна и ломалась посреди слова.
+ */
+.month-table thead th:first-child { width: 34%; }
+
+/* Краска вешается на сравнение, а не на число (§66); знак рядом дублирует цвет */
+.month-cell.is-good,
+.month-value.is-good,
+.month-record { color: var(--good); }
+
+.month-cell.is-watch,
+.month-value.is-watch { color: var(--accent); }
+
+.month-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+    font-size: 0.875rem;
+}
+
+.card-title + .month-line,
+.card-title + .month-ex { border-top: none; }
+
+.month-value {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+/*
+ * Строка упражнения раскрывается на месте: имя слева, изменение справа.
+ *
+ * Длинное название или резинка переносятся, а не растягивают строку за край
+ * (Р-260): у «Сгибание рук с резинкой» справа стоит ещё «↑ 34 → 41 повт. · резинка
+ * выше», и вместе они на узкий экран не помещаются в одну строку.
+ */
+.month-ex { border-top: 1px solid var(--line); }
+
+.month-ex > summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 8px 0;
+    font-size: 0.875rem;
+    cursor: pointer;
+    list-style: none;
+}
+
+.month-ex > summary::-webkit-details-marker { display: none; }
+
+.month-ex > summary::after {
+    content: '';
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-right: 2px solid var(--text-dim);
+    border-bottom: 2px solid var(--text-dim);
+    transform: rotate(45deg);
+    transition: transform 0.15s;
+    align-self: center;
+}
+
+.month-ex[open] > summary::after { transform: rotate(-135deg); }
+
+.month-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.month-ex .month-value { flex: 0 1 auto; max-width: 60%; }
+
+.month-ex-body { padding: 0 0 8px; }
+
+.month-facts {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    font-size: 0.8125rem;
+    color: var(--text-dim);
+}
+
+/*
+ * «Откуда числа» внутри карточки — ссылкой, а не второй карточкой.
+ *
+ * Это справка к числам над ней, и рамка с крупной подписью делала её равной по весу
+ * самим числам: на узком экране она занимала больше места, чем строка, которую объясняет.
+ */
+.month-why {
+    margin: 10px 0 0;
+    background: transparent;
+    border: none;
+    border-top: 1px solid var(--line);
+    border-radius: 0;
+}
+
+.month-why > summary {
+    padding: 10px 0;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--text-dim);
+}
+
+.month-why[open] > summary { color: var(--accent); }
+.month-why .guide-body { padding: 0 0 4px; font-size: 0.8125rem; }

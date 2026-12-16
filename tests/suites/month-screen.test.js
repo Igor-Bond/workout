@@ -1,0 +1,190 @@
+/**
+ * Экран «Месяц» (§70 ТЗ, Р-269).
+ *
+ * Считает ядро и проверяется в month.test.js; здесь — что человек видит: заголовки,
+ * строки, «откуда числа» и слова на трёх языках. Экран говорит чужими словами только
+ * там, где их отдаёт общая функция («Что изменилось»), и своих выводов не вводит.
+ */
+
+import { describe, it, equal, assert } from '../runner.js';
+import { dbService } from '../../js/services/db.js';
+import { monthScreen } from '../../js/modules/month.js';
+import { stats } from '../../js/modules/stats.js';
+import { INVENTORY_KEY } from '../../js/modules/inventory.js';
+import { inventory } from '../../js/core/inventory.js';
+import { dates } from '../../js/core/dates.js';
+import { seed, text, screen, workout } from '../helpers/dom.js';
+import { inLang, leftovers, TARGETS } from '../helpers/lang.js';
+
+const has = (node, часть) => text(node).includes(часть);
+
+/** Полдень дня, отстоящего от сегодня на n дней: календарно, а не «n × 24 часа» (Р-218). */
+const назад = (n) => dates.addDays(dates.startOfDay(Date.now()), -n) + 12 * 3600000;
+
+describe('Экран «Месяц»: пусто', () => {
+
+    it('нет ни занятий, ни веса, ни еды — сказано прямо, с дорогой назад', async () => {
+        await dbService.open();
+        await dbService.wipe();
+
+        const вид = await screen(monthScreen);
+
+        assert(has(вид, 'За последние четыре недели записей нет'), text(вид));
+        assert(вид.querySelector('[data-screen="stats"]'), 'дорога назад к статистике');
+        assert(!вид.querySelector('table'), 'пустая таблица с прочерками экрану не нужна');
+    });
+
+});
+
+describe('Экран «Месяц»: с данными', () => {
+
+    async function сПрогрессом() {
+        const присед = await seed({ name: 'Присед', kind: 'reps', group: 'Ноги' });
+
+        await workout(присед, [[15], [14]], { at: назад(20) });
+        await workout(присед, [[20], [18]], { at: назад(2) });
+
+        return присед;
+    }
+
+    it('таблица по неделям, прогресс и «откуда числа»', async () => {
+        await сПрогрессом();
+
+        const вид = await screen(monthScreen);
+
+        assert(has(вид, 'По неделям'));
+        assert(has(вид, 'Прогресс по упражнениям'));
+
+        const строки = [...вид.querySelectorAll('.month-table tbody th')].map((th) => text(th));
+        assert(строки.includes('Занятий'), строки.join());
+        assert(строки.includes('Подходов'));
+        assert(!строки.includes('Дней плана'), 'плана нет — «из скольких» не бывает');
+        assert(!строки.includes('Вес, кг'), 'не взвешивался — строки с прочерками нет');
+
+        equal([...вид.querySelectorAll('.month-table thead th')].length, 5, 'подпись и четыре недели');
+
+        const карточки = [...вид.querySelectorAll('.card-title')].map((e) => text(e));
+        assert(!карточки.includes('План'), 'плана нет и расхождений нет — пустой карточки не рисуем');
+
+        const занятий = [...вид.querySelectorAll('.month-table tbody tr')][0];
+        equal([...занятий.querySelectorAll('td')].map((td) => text(td)).join(), '0,1,0,1',
+            'двадцать дней назад — вторая неделя окна, два дня назад — четвёртая');
+
+        const строка = вид.querySelector('.month-ex');
+        assert(строка, 'у упражнения своя раскрывающаяся строка');
+        assert(has(строка, 'Присед'), text(строка));
+        assert(has(строка, '↑ 15 повт. → 20 повт.'), text(строка));
+        assert(строка.querySelector('.month-value.is-good'), 'зелёное — и со стрелкой, цвет один не говорит');
+
+        assert(has(строка, 'Занятий в окне: 2'), 'расчёт под строкой: сколько занятий и что с чем сравнивалось');
+        assert(вид.querySelectorAll('details.month-why').length >= 2, 'у карточек есть «откуда числа»');
+    });
+
+    it('упражнение, которое делали один раз, названо отдельно, а не молчанием', async () => {
+        const присед = await seed({ name: 'Присед', kind: 'reps', group: 'Ноги' });
+        await workout(присед, [[15]], { at: назад(3) });
+
+        const вид = await screen(monthScreen);
+
+        assert(has(вид, 'Один раз за месяц, сравнивать не с чем: Присед'), text(вид));
+        assert(has(вид, 'каждое упражнение за месяц делали один раз'), 'и общий итог карточки');
+    });
+
+    it('резинка другой ступени: оценки нет, ступень названа словами', async () => {
+        const тяга = await seed({ name: 'Тяга', kind: 'reps', group: 'Спина' });
+        const жёлтая = [{ kind: 'tube', color: 'yellow', count: 1 }];
+        const красная = [{ kind: 'tube', color: 'red', count: 1 }];
+
+        // Подход с резинкой пишет только addSet: правка подхода поле gear не меняет
+        const записать = async (n, reps, gear) => {
+            const at = назад(n);
+
+            const w = await dbService.createWorkout({
+                type: 'Силовая',
+                plan: [{ exerciseId: тяга.id, plannedSets: 2, targetReps: reps, skipped: false }]
+            });
+
+            for (let i = 0; i < 2; i++) {
+                await dbService.addSet({
+                    workoutId: w.id, exerciseId: тяга.id, order: i + 1, setNumber: i + 1,
+                    reps, gear, performedAt: at + i * 60000
+                });
+            }
+
+            await dbService.updateWorkout(w.id, { startedAt: at });
+            await dbService.finishWorkout(w.id, at + 1800000);
+        };
+
+        await записать(20, 42, жёлтая);
+        await записать(2, 38, [...жёлтая, ...красная]);
+
+        let inv = inventory.normalize(null);
+        for (const color of ['yellow', 'red']) inv = inventory.add(inv, { kind: 'tube', color, total: 2 }).inventory;
+        await dbService.setSetting(INVENTORY_KEY, inv);
+
+        const вид = await screen(monthScreen);
+        const строка = вид.querySelector('.month-ex');
+
+        assert(строка, text(вид));
+        assert(has(строка, 'резинка выше'), text(строка));
+        assert(!строка.querySelector('.month-value.is-watch'), 'спад на ступени выше не краснеет как провал');
+        assert(!has(строка, 'рекорд'), 'рекорда по ступеням нет');
+
+        await dbService.setSetting(INVENTORY_KEY, null);
+    });
+
+});
+
+describe('Экран «Месяц»: вход и языки', () => {
+
+    it('со статистики есть кнопка «Месяц»', async () => {
+        const присед = await seed({ name: 'Присед', kind: 'reps', group: 'Ноги' });
+        await workout(присед, [[15]], { at: назад(3) });
+
+        const вид = await screen(stats);
+        const кнопка = вид.querySelector('[data-action="nav"][data-screen="month"]');
+
+        assert(кнопка, 'без дороги экран есть, а человека к нему не приведёт');
+        assert(has(кнопка, 'Месяц'), text(кнопка));
+    });
+
+    it('маршрут #/month открывает именно этот экран', async () => {
+        const { app } = await import('../../js/app.js');
+        await seed();
+
+        const былХеш = location.hash;
+
+        try {
+            location.hash = '#/month';
+            await app.render();
+
+            equal(app.route.name, 'month', 'экран не зарегистрирован — маршрут откатывается на главный');
+        } finally {
+            location.hash = былХеш;
+        }
+    });
+
+    for (const lang of TARGETS) {
+        it(`на языке ${lang} ничего не осталось по-русски`, async () => {
+            const присед = await seed({ name: 'Squat', kind: 'reps', group: 'Legs' });
+            await workout(присед, [[15], [14]], { at: назад(20) });
+            await workout(присед, [[20], [18]], { at: назад(2) });
+
+            const остатки = await inLang(lang, async () => leftovers(await screen(monthScreen)));
+
+            assert(остатки.length === 0, `не переведено: ${остатки.join(' | ')}`);
+        });
+    }
+
+    it('пустой экран тоже переведён', async () => {
+        await dbService.open();
+        await dbService.wipe();
+
+        for (const lang of TARGETS) {
+            const остатки = await inLang(lang, async () => leftovers(await screen(monthScreen)));
+
+            assert(остатки.length === 0, `${lang}: ${остатки.join(' | ')}`);
+        }
+    });
+
+});

@@ -552,13 +552,13 @@ const МУТАНТЫ = {
     M211: ["js/modules/session.js", "const те = (view.history || []).filter((x) => inventory.sameGear(x.gear, сейчас.gear));", "const те = (view.history || []);"],
 
     // Спад на ступени выше краснеет как провал
-    M212: ["js/modules/session.js", "const честно = ступень && !((куда === 'up' && delta.better === true) || (куда === 'down' && delta.better === false))\n        ? null\n        : delta.better;", "const честно = delta.better;"],
+    M212: ["js/core/inventory.js", ": ступень && !((куда === 'up' && delta.better === true) || (куда === 'down' && delta.better === false))\n                ? null\n                : delta.better;", ": delta.better;"],
 
     // Меньше повторений на ступени выше считается прибавкой
-    M213: ["js/modules/session.js", "(куда === 'up' && delta.better === true)", "(куда === 'up')"],
+    M213: ["js/core/inventory.js", "(куда === 'up' && delta.better === true)", "(куда === 'up')"],
 
     // Больше повторений на ступени ниже считается спадом
-    M214: ["js/modules/session.js", "(куда === 'down' && delta.better === false)", "(куда === 'down')"],
+    M214: ["js/core/inventory.js", "(куда === 'down' && delta.better === false)", "(куда === 'down')"],
 
     // «Как в прошлый раз» молчит о ступени
     M215: ["js/modules/session.js", "${t('как в прошлый раз')}${ступень ? ` · ${ступень}` : ''}", "${t('как в прошлый раз')}"],
@@ -579,7 +579,92 @@ const МУТАНТЫ = {
     M220: ["js/modules/exercise.js", "dbService.listWorkouts(),\n            currentInventory()", "dbService.listWorkouts(),\n            null"],
 
     // В истории пустая строка резинки у записей без неё
-    M221: ["js/modules/exercise.js", "${резинка ? ui.html`<span class=\"ex-hist-gear\">${резинка}</span>` : ''}", "<span class=\"ex-hist-gear\">${резинка}</span>"]
+    M221: ["js/modules/exercise.js", "${резинка ? ui.html`<span class=\"ex-hist-gear\">${резинка}</span>` : ''}", "<span class=\"ex-hist-gear\">${резинка}</span>"],
+
+    // «Месяц» (Р-269): окно, неделя, порог, ступень
+
+    // Окно начинается на день позже: первая неделя неполная
+    M222: ["js/core/month.js", "const from = dates.addDays(today, -7 * WEEKS);", "const from = dates.addDays(today, -7 * WEEKS + 1);"],
+
+    // Сегодняшний день входит в окно
+    M223: ["js/core/month.js", "return { today, from, to: today, weeks };", "return { today, from, to: dates.addDays(today, 1), weeks };"],
+
+    // Дни будущего плана попадают в окно
+    M224: ["js/core/month.js", ".filter((d) => d.day >= window.from && d.day < window.to);", ".filter((d) => d.day >= window.from);"],
+
+    // Зарядка считается занятием
+    M225: ["js/core/month.js", ".filter((e) => e?.workout && !isBackground(e.workout));\n        const фоновые", ".filter((e) => e?.workout);\n        const фоновые"],
+
+    // Удалённые подходы идут в счёт
+    M226: ["js/core/month.js", "const работа = sets.filter((s) => s && !s.deletedAt && !фоновые.has(s.workoutId));", "const работа = sets.filter((s) => s && !фоновые.has(s.workoutId));"],
+
+    // Два пропуска за неделю — ещё не «смотреть»
+    M227: ["js/core/month.js", "запланировано - закрыто >= progress.MISSED ? health.СМОТРЕТЬ", "запланировано - закрыто > progress.MISSED ? health.СМОТРЕТЬ"],
+
+    // Неделя, закрытая целиком, не хорошая
+    M228: ["js/core/month.js", "закрыто >= запланировано ? health.ХОРОШО", "закрыто > запланировано ? health.ХОРОШО"],
+
+    // Вес недели не становится точкой отсчёта для следующей
+    M229: ["js/core/month.js", "if (вес !== null) прежний = вес;", ""],
+
+    // Шум веса не учитывается
+    M230: ["js/core/month.js", "noise: health.ШУМ.weight", "noise: 0"],
+
+    // Цель веса не учитывается
+    M231: ["js/core/month.js", "goodDirection: goal", "goodDirection: null"],
+
+    // Съеденное считается по одной и той же неделе
+    M232: ["js/core/month.js", "intake.average(meals, { now: w.to, days: 7 })", "intake.average(meals, { now: window.to, days: 7 })"],
+
+    // Одно занятие сравнивается само с собой
+    M233: ["js/core/month.js", "if (занятия.length < 2) {", "if (занятия.length < 1) {"],
+
+    // Рекорд ставится при резинке в прошлом
+    M234: ["js/core/month.js", "&& !сРезинкой(внутри) && !сРезинкой(до)", "&& !сРезинкой(внутри)"],
+
+    // Повтор прежнего результата — уже рекорд
+    M235: ["js/core/month.js", "&& сравнить(records.best(внутри, kind), лучшийДо) > 0;", "&& сравнить(records.best(внутри, kind), лучшийДо) >= 0;"],
+
+    // Те же повторения на другой ступени — «без перемен»
+    M236: ["js/core/month.js", "if (verdict === 'same' && ступень) verdict = 'other';", ""],
+
+    // Ровно два повторения — ещё разброс
+    M237: ["js/core/month.js", "Math.abs(повторения) >= NOISE.повторений", "Math.abs(повторения) > NOISE.повторений"],
+
+    // Ровно пять секунд — ещё разброс
+    M238: ["js/core/month.js", "Math.abs(секунды) >= NOISE.секунд", "Math.abs(секунды) > NOISE.секунд"],
+
+    // Любая разница в дистанции — разброс
+    M239: ["js/core/month.js", "if (measure === 'distance') return true;", "if (measure === 'distance') return false;"],
+
+    // Прибавка веса при тех же повторениях не замечена
+    M240: ["js/core/month.js", "return Math.abs(вес) >= 0.001 || Math.abs(повторения) >= NOISE.повторений;", "return Math.abs(повторения) >= NOISE.повторений;"],
+
+    // Упражнения в минутах меряются секундами
+    M241: ["js/core/month.js", "const меряем = w.plan.filter((п) => exercises[п.exerciseId]?.timeUnit !== 'min');", "const меряем = w.plan;"],
+
+    // Пропущенное в плане упражнение считается сделанным по плану
+    M242: ["js/core/month.js", "if (!п || п.skipped || учтено.has(п.exerciseId)) continue;", "if (!п || учтено.has(п.exerciseId)) continue;"],
+
+    // Не сделанное вовсе тоже считается «разом»
+    M243: ["js/core/month.js", "if (!свои.some((s) => s.exerciseId === п.exerciseId)) continue;", ""],
+
+    // Недобор считается и по сегодняшнему занятию
+    M244: ["js/core/month.js", "w.startedAt < window.to);", "w.startedAt < window.to + 86400000);"],
+
+    // Дни плана никогда не закрыты
+    M245: ["js/core/month.js", "const закрытые = new Set(разбор?.closed || []);", "const закрытые = new Set();"],
+
+    // inventory.verdict и закрытые дни
+
+    // Другая ступень без стрелки не считается сменой
+    M246: ["js/core/inventory.js", "const ступень = куда === 'up' || куда === 'down' || куда === 'other';", "const ступень = куда === 'up' || куда === 'down';"],
+
+    // Все дни плана отдаются закрытыми
+    M248: ["js/core/progress.js", "const закрытые = прошедшие.filter((_, i) => закрыт[i]).map((d) => d.day);", "const закрытые = прошедшие.map((d) => d.day);"],
+
+    // Карточка плана рисуется и когда сказать нечего
+    M249: ["js/modules/month.js", "if (!планЕсть && !под.shown.length && !над.shown.length) return '';", ""]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

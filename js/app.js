@@ -25,6 +25,7 @@ import { exercise } from './modules/exercise.js';
 import { exercises } from './modules/exercises.js';
 import { shares } from './modules/shares.js';
 import { condition } from './modules/condition.js';
+import { monthScreen } from './modules/month.js';
 import { planner } from './modules/planner.js';
 import { athleteScreen } from './modules/athlete.js';
 import { inventoryScreen } from './modules/inventory.js';
@@ -68,7 +69,8 @@ function screens() {
             records: recordsScreen,
             profile, guide,
             survey: surveyScreen,
-            intro, watch, program, condition
+            intro, watch, program, condition,
+            month: monthScreen
         };
     }
 

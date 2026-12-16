@@ -629,9 +629,14 @@ export const stats = {
                 Но искать его человеку негде, кроме как рядом с остальными
                 числами, — значит ссылка стоит тут.
             -->
-            <button class="btn btn-ghost" data-action="nav" data-screen="condition">
-                ${t('Кондиции и нагрузка')}
-            </button>
+            <div class="row-links">
+                <button class="btn btn-ghost" data-action="nav" data-screen="month">
+                    ${t('Месяц: четыре недели')}
+                </button>
+                <button class="btn btn-ghost" data-action="nav" data-screen="condition">
+                    ${t('Кондиции и нагрузка')}
+                </button>
+            </div>
 
             <div class="chips">${periodChips}</div>
 

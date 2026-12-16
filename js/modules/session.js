@@ -736,13 +736,8 @@ function deltaLine({ last, kind, предметы }, own) {
      * резинке выше — не провал, а прирост на резинке ниже — не заслуга. Судить о
      * ступени можно только когда обе стороны записаны: «выше» без записи — выдумка.
      */
-    const записаны = (g) => Array.isArray(g) && g.length > 0;
-    const куда = записаны(previous?.gear) && записаны(current.gear) ? inventory.compare(предметы, previous.gear, current.gear) : null;
-    const ступень = куда === 'up' || куда === 'down' || куда === 'other' ? смена()[куда] : '';
-
-    const честно = ступень && !((куда === 'up' && delta.better === true) || (куда === 'down' && delta.better === false))
-        ? null
-        : delta.better;
+    const { куда, ступень: менялась, better: честно } = inventory.verdict(предметы, delta, previous?.gear, current.gear);
+    const ступень = менялась ? смена()[куда] : '';
 
     if (delta.parts.length === 0) {
         return ui.html`<div class="sess-delta is-same">${t('как в прошлый раз')}${ступень ? ` · ${ступень}` : ''}</div>`;
