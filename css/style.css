@@ -3990,6 +3990,24 @@ button.ex-name:active { color: var(--accent); }
     overscroll-behavior-x: contain;
 }
 
+/*
+ * Графики под таблицей (Р-270): столбики занятий и подходов, линия веса — ячейками одной сетки.
+ *
+ * Две колонки только там, где каждая не уже 260 точек: график нарисован в координатах
+ * viewBox шириной 320, и в половине телефонной ширины подписи сжались бы до пяти
+ * пикселей. На телефоне они встают одна под другой.
+ */
+.month-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 4px 18px;
+    margin: 14px 0 4px;
+}
+
+.month-chart { min-width: 0; }
+.month-chart .chart-title { margin-top: 8px; }
+.month-ex-body .chart-title { margin: 4px 0 8px; }
+
 .month-table {
     width: 100%;
     border-collapse: collapse;

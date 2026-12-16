@@ -719,3 +719,154 @@ describe('Честная ступень: одно правило для подх
     });
 
 });
+
+describe('Месяц: ход упражнения для графика', () => {
+
+    const ПРИСЕДАНИЯ = { id: 'sq', name: 'Приседания', kind: 'reps' };
+    const ЖЁЛТАЯ = [{ kind: 'tube', color: 'yellow', count: 1 }];
+    const ЕЩЁ_КРАСНАЯ = [...ЖЁЛТАЯ, { kind: 'tube', color: 'red', count: 1 }];
+    const инв = inventory.normalize(null);
+
+    /** Ход упражнения по занятиям: [день, подходы] — день отсчитывается назад от сегодня. */
+    function ход(занятия, упр = ПРИСЕДАНИЯ, inv = null) {
+        const все = собрать(занятия.map(([n, подходы]) => провести(деньN(n), упр.id, подходы)));
+        const { items } = month.exercises({ window: ОКНО, ...все, exercises: { [упр.id]: упр }, inv });
+
+        return month.trend(items[0], inv);
+    }
+
+    const значения = (т) => т.segments.map((сегмент) => сегмент.map((p) => p.value));
+
+    it('одна точка — одно занятие, рабочий результат лучшего подхода, от старых к свежим', () => {
+        const т = ход([
+            [-2, [{ reps: 20 }, { reps: 18 }]],
+            [-20, [{ reps: 15 }, { reps: 14 }]],
+            [-10, [{ reps: 18 }]]
+        ]);
+
+        equal(JSON.stringify(значения(т)), '[[15,18,20]]');
+        assert(т.segments[0].every((p, i, все) => i === 0 || p.at > все[i - 1].at), 'по времени вперёд');
+        equal(т.unit, 'reps');
+        equal(т.stepBreaks, 0);
+    });
+
+    it('у времени — секунды, у силового — вес, у дистанции — метры', () => {
+        const ПЛАНКА = { id: 'pl', name: 'Планка', kind: 'time' };
+        const ЖИМ = { id: 'bp', name: 'Жим', kind: 'weight' };
+        const БЕГ = { id: 'run', name: 'Бег', kind: 'distance' };
+
+        equal(JSON.stringify(значения(ход([[-20, [{ duration: 60 }, { duration: 55 }]], [-2, [{ duration: 75 }]]], ПЛАНКА))), '[[60,75]]');
+        equal(JSON.stringify(значения(ход([[-20, [{ reps: 8, weight: 60 }]], [-2, [{ reps: 8, weight: 62.5 }]]], ЖИМ))), '[[60,62.5]]');
+        equal(JSON.stringify(значения(ход([[-20, [{ distance: 5000 }]], [-2, [{ distance: 5200 }]]], БЕГ))), '[[5000,5200]]');
+        equal(ход([[-20, [{ duration: 60 }]], [-2, [{ duration: 75 }]]], ПЛАНКА).unit, 'time');
+    });
+
+    it('молчание дольше трёх недель рвёт линию: прямая через пропуск не ход', () => {
+        const рвётся = ход([[-27, [{ reps: 15 }]], [-2, [{ reps: 20 }]]]);
+        const держится = ход([[-27, [{ reps: 15 }]], [-6, [{ reps: 20 }]]]);
+
+        equal(рвётся.segments.length, 2);
+        equal(рвётся.stepBreaks, 0, 'причина — пропуск, а не резинка');
+        equal(держится.segments.length, 1, 'ровно три недели — ещё не пропуск');
+    });
+
+    it('смена ступени резинки рвёт линию и считается: 42 на жёлтой — не то же, что 42 на красной', () => {
+        const все = собрать([
+            провести(деньN(-20), 'sq', [{ reps: 42, gear: ЖЁЛТАЯ }]),
+            провести(деньN(-10), 'sq', [{ reps: 44, gear: ЖЁЛТАЯ }]),
+            провести(деньN(-2), 'sq', [{ reps: 38, gear: ЕЩЁ_КРАСНАЯ }])
+        ]);
+
+        const { items } = month.exercises({ window: ОКНО, ...все, exercises: { sq: ПРИСЕДАНИЯ }, inv: инв });
+        const т = month.trend(items[0], инв);
+
+        equal(JSON.stringify(значения(т)), '[[42,44],[38]]');
+        equal(т.stepBreaks, 1);
+    });
+
+    it('ступень ниже тоже рвёт линию, а та же ступень — нет', () => {
+        const ступени = (первая, вторая) => {
+            const все = собрать([
+                провести(деньN(-20), 'sq', [{ reps: 40, gear: первая }]),
+                провести(деньN(-2), 'sq', [{ reps: 40, gear: вторая }])
+            ]);
+            const { items } = month.exercises({ window: ОКНО, ...все, exercises: { sq: ПРИСЕДАНИЯ }, inv: инв });
+
+            return month.trend(items[0], инв);
+        };
+
+        equal(ступени(ЕЩЁ_КРАСНАЯ, ЖЁЛТАЯ).segments.length, 2, 'вниз');
+        equal(ступени(ЖЁЛТАЯ, ЖЁЛТАЯ).segments.length, 1, 'та же');
+    });
+
+    it('красная вместо жёлтой — ступень «другая»: выше или ниже не сказать, но сравнивать нельзя, и линия рвётся', () => {
+        const КРАСНАЯ = [{ kind: 'tube', color: 'red', count: 1 }];
+
+        const все = собрать([
+            провести(деньN(-20), 'sq', [{ reps: 40, gear: ЖЁЛТАЯ }]),
+            провести(деньN(-2), 'sq', [{ reps: 40, gear: КРАСНАЯ }])
+        ]);
+
+        const { items } = month.exercises({ window: ОКНО, ...все, exercises: { sq: ПРИСЕДАНИЯ }, inv: инв });
+        const т = month.trend(items[0], инв);
+
+        equal(т.segments.length, 2);
+        equal(т.stepBreaks, 1);
+    });
+
+    it('запись без резинки с одной стороны линию не рвёт: сравнивать не с чем, а не не то', () => {
+        const все = собрать([
+            провести(деньN(-20), 'sq', [{ reps: 40 }]),
+            провести(деньN(-2), 'sq', [{ reps: 42, gear: ЖЁЛТАЯ }])
+        ]);
+
+        const { items } = month.exercises({ window: ОКНО, ...все, exercises: { sq: ПРИСЕДАНИЯ }, inv: инв });
+
+        equal(month.trend(items[0], инв).segments.length, 1);
+    });
+
+    it('занятие до окна в ход не идёт', () => {
+        const все = собрать([
+            провести(деньN(-40), 'sq', [{ reps: 30 }]),
+            провести(деньN(-20), 'sq', [{ reps: 15 }]),
+            провести(деньN(-2), 'sq', [{ reps: 20 }])
+        ]);
+
+        const { items } = month.exercises({ window: ОКНО, ...все, exercises: { sq: ПРИСЕДАНИЯ } });
+
+        equal(JSON.stringify(значения(month.trend(items[0]))), '[[15,20]]');
+    });
+
+});
+
+describe('Месяц: вес в окне для графика', () => {
+
+    const замер = (n, weight, час = 8) => ({ at: деньN(n, час), weight });
+
+    it('замеры окна — по времени вперёд; до окна и сегодняшний не идут', () => {
+        const ряд = month.weights({
+            window: ОКНО,
+            weights: [замер(0, 83.0), замер(-2, 83.4), замер(-40, 90), замер(-27, 85.0), замер(-10, 84.2)]
+        });
+
+        equal(ряд.map((p) => p.weight).join(), '85,84.2,83.4');
+        assert(ряд.every((p, i, все) => i === 0 || p.at > все[i - 1].at));
+    });
+
+    it('мусор и нули не идут в график', () => {
+        const ряд = month.weights({
+            window: ОКНО,
+            weights: [замер(-5, 0), замер(-4, NaN), { at: NaN, weight: 80 }, замер(-3, 83.1), null]
+        });
+
+        equal(ряд.length, 1);
+        equal(ряд[0].weight, 83.1);
+    });
+
+    it('замеров нет — пустой ряд', () => {
+        equal(month.weights({ window: ОКНО, weights: [] }).length, 0);
+        equal(month.weights({ window: ОКНО }).length, 0);
+    });
+
+});
+

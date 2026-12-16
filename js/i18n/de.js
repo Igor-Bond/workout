@@ -1991,4 +1991,9 @@ export const DE = {
     '{от} – {до}: четыре недели по семь полных дней, сегодня не считается': '{от} – {до}: vier Wochen zu je sieben vollen Tagen, heute zählt nicht',
     'За последние четыре недели записей нет: ни тренировок, ни веса, ни еды.': 'In den letzten vier Wochen keine Einträge: weder Training noch Gewicht noch Essen.',
     'Месяц: четыре недели': 'Monat: vier Wochen',
+
+    // ===== МЕСЯЦ: графики (§70, Р-270) =====
+
+    'Лучший результат занятия: {единица}': 'Bestes Ergebnis der Einheit: {единица}',
+    'Линия разорвана там, где менялась резинка: результаты на разных ступенях не сравнить.': 'Die Linie ist dort unterbrochen, wo das Band gewechselt wurde: Ergebnisse auf verschiedenen Stufen sind nicht vergleichbar.',
 };

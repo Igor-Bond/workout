@@ -18,6 +18,7 @@
  */
 
 import { ui } from '../core/ui.js';
+import { chart } from '../core/chart.js';
 import { month } from '../core/month.js';
 import { health } from '../core/health.js';
 import { НЕДОБОР_СТРОК } from '../core/progress.js';
@@ -81,7 +82,56 @@ function ячейкаЕды(w) {
     return ui.html`<td class="month-cell">${format.decimal(w.intake.kcal, 0)}</td>`;
 }
 
-function потаблица({ weeks, totals, shifted }, планЕсть) {
+/**
+ * Графики по неделям: столбики занятий и подходов и линия веса (Р-270).
+ *
+ * Рисуют те же числа, что таблица рядом, и ничего не прибавляют: оценки, краски и слов
+ * у них нет, они отвечают на «куда идёт», а «сколько именно» читается в таблице. Нулевая
+ * неделя остаётся пустым столбцом: пропуск — тоже ответ. Линия веса — от второго
+ * взвешивания: одна точка ещё не ход, а рисовать по ней наклон значило бы выдумать его.
+ */
+function графики({ weeks, totals }, веса) {
+    const занятий = totals.workouts > 0;
+    const подходов = totals.sets > 0;
+    const вес = веса.length >= 2;
+
+    if (!занятий && !подходов && !вес) return '';
+
+    const столбцы = (поле) => weeks.map((w) => ({ label: неделя(w), value: w[поле] }));
+    const последняя = weeks.length - 1;
+
+    return ui.html`
+        <div class="month-charts">
+            ${занятий ? ui.html`
+                <div class="month-chart">
+                    <div class="chart-title">${t('Занятий')}</div>
+                    ${chart.bars(столбцы('workouts'), { height: 110, highlight: последняя, label: t('Занятий') })}
+                </div>
+            ` : ''}
+
+            ${подходов ? ui.html`
+                <div class="month-chart">
+                    <div class="chart-title">${t('Подходов')}</div>
+                    ${chart.bars(столбцы('sets'), { height: 110, highlight: последняя, label: t('Подходов') })}
+                </div>
+            ` : ''}
+
+            ${вес ? ui.html`
+                <div class="month-chart">
+                    <div class="chart-title">${t('Вес, кг')}</div>
+                    ${chart.line([{
+                        color: 'var(--purple)',
+                        segments: [веса.map((p) => ({
+                            x: p.at, y: p.weight, key: String(p.at), label: dates.formatShort(p.at)
+                        }))]
+                    }], { height: 130, unit: t('кг'), minSpan: 2, label: t('Вес, кг') })}
+                </div>
+            ` : ''}
+        </div>
+    `;
+}
+
+function потаблица({ weeks, totals, shifted }, планЕсть, веса = []) {
     const строкаЕды = weeks.some((w) => w.intake);
     const строкаВеса = weeks.some((w) => w.weight !== null);
 
@@ -127,6 +177,8 @@ function потаблица({ weeks, totals, shifted }, планЕсть) {
                     </tbody>
                 </table>
             </div>
+
+            ${графики({ weeks, totals }, веса)}
 
             <p class="hint">
                 ${t('За четыре недели: занятий {занятий}, подходов {подходов}.', {
@@ -240,6 +292,37 @@ function ступень(step) {
     return '';
 }
 
+/** Единица линии хода — по тому, что в подходах записано; те же слова, что у карточки упражнения. */
+const ЕДИНИЦА = { reps: 'повторений', weight: 'кг', time: 'секунд', distance: 'метров' };
+
+/**
+ * Линия хода упражнения под развёрнутой строкой: одна точка — одно занятие окна (Р-270).
+ *
+ * Рвётся там, где менялась резинка или было долгое молчание (`month.trend`); о разрыве
+ * из-за резинки сказано словами, а не оставлено догадке: иначе пустое место между двумя
+ * кусками читалось бы как потеря данных.
+ */
+function линияХода(x, inv) {
+    const ход = month.trend(x, inv);
+
+    const единица = t(ЕДИНИЦА[ход.unit] || 'повторений');
+    const подпись = t('Лучший результат занятия: {единица}', { единица });
+
+    return ui.html`
+        <div class="chart-title">${подпись}</div>
+        ${chart.line([{
+            color: 'var(--accent)',
+            segments: ход.segments.map((кусок) => кусок.map((p) => ({
+                x: p.at, y: p.value, key: p.workoutId, label: dates.formatShort(p.at)
+            })))
+        }], { height: 110, scale: true, floor: 0, label: `${x.name}. ${подпись}` })}
+
+        ${ход.stepBreaks ? ui.html`
+            <p class="hint">${t('Линия разорвана там, где менялась резинка: результаты на разных ступенях не сравнить.')}</p>
+        ` : ''}
+    `;
+}
+
 function строкаУпражнения(x, inv) {
     const вид = x.kind;
     const было = records.describe(x.was.set, вид);
@@ -259,6 +342,8 @@ function строкаУпражнения(x, inv) {
             </summary>
 
             <div class="month-ex-body">
+                ${линияХода(x, inv)}
+
                 <p class="hint">
                     ${t('Занятий в окне: {n}. Сравниваются лучшие подходы первого занятия ({первое}) и последнего ({последнее}).', {
                         n: x.sessions.length,
@@ -400,7 +485,7 @@ export const monthScreen = {
         return ui.html`
             ${шапка}
 
-            ${потаблица(таблица, планЕсть)}
+            ${потаблица(таблица, планЕсть, month.weights({ window: окно, weights: замеры }))}
             ${поПлану({ gaps: расхождения, totals: таблица.totals, shifted: таблица.shifted }, планЕсть)}
             ${прогресс(упр, предметы)}
             ${изменилось(итог.строки)}

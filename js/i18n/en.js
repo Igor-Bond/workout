@@ -1993,4 +1993,9 @@ export const EN = {
     '{от} – {до}: четыре недели по семь полных дней, сегодня не считается': '{от} – {до}: four weeks of seven full days, today not counted',
     'За последние четыре недели записей нет: ни тренировок, ни веса, ни еды.': 'No entries in the last four weeks: no workouts, weight or food.',
     'Месяц: четыре недели': 'Month: four weeks',
+
+    // ===== МЕСЯЦ: графики (§70, Р-270) =====
+
+    'Лучший результат занятия: {единица}': 'Best result of the session: {единица}',
+    'Линия разорвана там, где менялась резинка: результаты на разных ступенях не сравнить.': 'The line is broken where the band changed: results on different steps cannot be compared.',
 };

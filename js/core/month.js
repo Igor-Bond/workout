@@ -20,6 +20,7 @@ import { dates } from './dates.js';
 import { records } from './records.js';
 import { inventory } from './inventory.js';
 import { progress } from './progress.js';
+import { stats } from './stats.js';
 import { isBackground } from './rhythm.js';
 import { health } from './health.js';
 import { intake } from './intake.js';
@@ -41,6 +42,11 @@ const ПОРЯДОК = { up: 0, down: 1, other: 2, same: 3 };
 
 /** Есть ли у подходов записанная резинка. */
 const сРезинкой = (sets) => sets.some((s) => Array.isArray(s?.gear) && s.gear.length > 0);
+
+/** Годные замеры тела по времени вперёд: без нуля, мусора и пустых дат. */
+const годныеЗамеры = (weights = []) => weights
+    .filter((r) => r && Number.isFinite(r.at) && Number(r.weight) > 0)
+    .sort((a, b) => a.at - b.at);
 
 export const month = {
 
@@ -118,9 +124,7 @@ export const month = {
             : null;
         const закрытые = new Set(разбор?.closed || []);
 
-        const замеры = weights
-            .filter((r) => r && Number.isFinite(r.at) && Number(r.weight) > 0)
-            .sort((a, b) => a.at - b.at);
+        const замеры = годныеЗамеры(weights);
 
         // С чем сравнивается вес первой недели: с последним замером до окна, если он был
         let прежний = [...замеры].reverse().find((r) => r.at < window.from)?.weight ?? null;
@@ -333,6 +337,73 @@ export const month = {
             .sort((a, b) => b.count / b.times - a.count / a.times || b.count - a.count || a.name.localeCompare(b.name, 'ru'));
 
         return { under: сказать('under'), over: сказать('over') };
+    },
+
+    /**
+     * Ход упражнения за окно для графика: одна точка — одно занятие (Р-270).
+     *
+     * Величина та же, что на карточке упражнения (`stats.exerciseSeries`, «рабочий
+     * результат» занятия), а не своя: две линии одного упражнения с разными числами
+     * были бы третьим голосом.
+     *
+     * Линия рвётся в двух случаях, и оба — честность, а не оформление:
+     *  — молчание дольше трёх недель (`stats.GAP_MS`): прямая через пропуск изображает
+     *    ход там, где его не было (§25);
+     *  — смена ступени резинки, выше, ниже или другая (`inventory.compare`): 42 на жёлтой —
+     *    не то же, что 42 на красной (§69, Р-268), и линия, их соединяющая, нарисовала бы
+     *    спад или рост, которого оценкой мы не называем. Запись без резинки с одной из
+     *    сторон ступень не меняет: сравнивать не с чем.
+     *
+     * item — упражнение из `exercises`; inv — инвентарь для ступеней.
+     * Возвращает { unit, segments: [[{ at, value, workoutId }]], stepBreaks }, где
+     * stepBreaks — сколько разрывов из-за резинки (о них экран говорит словами).
+     */
+    trend(item, inv = null) {
+        const занятия = item?.sessions || [];
+        const ряд = stats.exerciseSeries(занятия.flatMap((s) => s.sets), item?.kind);
+
+        const резинка = new Map(занятия.map((s) => [
+            s.workoutId,
+            s.sets.find((p) => Array.isArray(p?.gear) && p.gear.length > 0)?.gear || null
+        ]));
+
+        const segments = [];
+        let текущий = [];
+        let stepBreaks = 0;
+
+        for (const точка of ряд) {
+            const прежняя = текущий[текущий.length - 1];
+
+            if (прежняя) {
+                const пропуск = точка.at - прежняя.at > stats.GAP_MS;
+                const куда = inventory.compare(inv, резинка.get(прежняя.workoutId), резинка.get(точка.workoutId));
+                const ступень = куда === 'up' || куда === 'down' || куда === 'other';
+
+                if (пропуск || ступень) {
+                    segments.push(текущий);
+                    текущий = [];
+                    if (ступень) stepBreaks += 1;
+                }
+            }
+
+            текущий.push({ at: точка.at, value: точка.top, workoutId: точка.workoutId });
+        }
+
+        if (текущий.length) segments.push(текущий);
+
+        return { unit: item?.kind, segments, stepBreaks };
+    },
+
+    /**
+     * Замеры веса внутри окна для графика: по времени вперёд, без сегодняшнего.
+     *
+     * Те же замеры, что режутся на недели в таблице (`годныеЗамеры`); линия рисует их
+     * все, а не недельные «последние», — так видно, куда вес шёл между неделями.
+     */
+    weights({ window, weights = [] } = {}) {
+        return годныеЗамеры(weights)
+            .filter((r) => r.at >= window.from && r.at < window.to)
+            .map((r) => ({ at: r.at, weight: Number(r.weight) }));
     }
 };
 

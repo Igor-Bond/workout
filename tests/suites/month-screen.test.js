@@ -135,6 +135,116 @@ describe('Экран «Месяц»: с данными', () => {
 
 });
 
+describe('Экран «Месяц»: графики', () => {
+
+    /** Занятие с подходами на указанный день назад. */
+    async function провести(упражнение, дней, подходы) {
+        const at = назад(дней);
+
+        const w = await dbService.createWorkout({
+            type: 'Силовая',
+            plan: [{ exerciseId: упражнение.id, plannedSets: подходы.length, targetReps: 10, skipped: false }]
+        });
+
+        for (let i = 0; i < подходы.length; i++) {
+            await dbService.addSet({
+                workoutId: w.id, exerciseId: упражнение.id, order: i + 1, setNumber: i + 1,
+                ...подходы[i], performedAt: at + i * 60000
+            });
+        }
+
+        await dbService.updateWorkout(w.id, { startedAt: at });
+        await dbService.finishWorkout(w.id, at + 1800000);
+    }
+
+    const подписи = (вид) => [...вид.querySelectorAll('.month-charts .chart-title')].map((e) => text(e));
+
+    it('по неделям: столбики занятий и подходов, по одному на неделю', async () => {
+        const присед = await seed({ name: 'Присед', kind: 'reps', group: 'Ноги' });
+        await провести(присед, 20, [{ reps: 15 }, { reps: 14 }]);
+        await провести(присед, 13, [{ reps: 16 }]);
+        await провести(присед, 2, [{ reps: 20 }, { reps: 18 }]);
+
+        const вид = await screen(monthScreen);
+
+        equal(подписи(вид).join('|'), 'Занятий|Подходов');
+
+        for (const график of вид.querySelectorAll('.month-charts svg.chart')) {
+            equal(график.querySelectorAll('rect').length, 4, 'четыре недели — четыре столбца, даже нулевые');
+        }
+
+        assert(вид.querySelector('.month-charts svg.chart').getAttribute('aria-label'),
+            'у картинки есть имя для читалки: цифры в таблице рядом, но без имени график — «изображение»');
+    });
+
+    it('вес: линия появляется со второго взвешивания, не раньше', async () => {
+        const присед = await seed({ name: 'Присед', kind: 'reps', group: 'Ноги' });
+        await провести(присед, 5, [{ reps: 15 }]);
+
+        await dbService.setBodyWeight({ at: назад(10), weight: 84.0 });
+        const одно = await screen(monthScreen);
+
+        assert(!подписи(одно).includes('Вес, кг'), 'одна точка — ещё не ход');
+
+        await dbService.setBodyWeight({ at: назад(3), weight: 83.4 });
+        const два = await screen(monthScreen);
+
+        assert(подписи(два).includes('Вес, кг'), подписи(два).join());
+        assert(два.querySelector('.month-charts path'), 'линия нарисована');
+    });
+
+    it('нет ни занятий, ни веса — графиков нет вовсе', async () => {
+        await dbService.open();
+        await dbService.wipe();
+
+        await dbService.addIntake({ at: назад(3), kcal: 2100 });
+
+        const вид = await screen(monthScreen);
+
+        assert(!вид.querySelector('.month-charts'), 'пустые оси ничего не говорят');
+    });
+
+    it('в строке упражнения — линия хода: по занятию одна точка', async () => {
+        const присед = await seed({ name: 'Присед', kind: 'reps', group: 'Ноги' });
+        await провести(присед, 20, [{ reps: 15 }]);
+        await провести(присед, 10, [{ reps: 18 }]);
+        await провести(присед, 2, [{ reps: 20 }]);
+
+        const вид = await screen(monthScreen);
+        const строка = вид.querySelector('.month-ex .month-ex-body');
+
+        assert(строка?.querySelector('svg.chart'), 'линия под развёрнутой строкой');
+        equal(строка.querySelectorAll('svg.chart circle').length, 3, 'три занятия — три точки');
+        assert(has(строка, 'Лучший результат занятия: повторений'), text(строка));
+        assert(!has(строка, 'Линия разорвана'), 'резинки нет — и разрывов по ступени нет');
+    });
+
+    it('смена ступени рвёт линию, и это сказано', async () => {
+        const тяга = await seed({ name: 'Тяга', kind: 'reps', group: 'Спина' });
+        const жёлтая = [{ kind: 'tube', color: 'yellow', count: 1 }];
+        const красная = [{ kind: 'tube', color: 'red', count: 1 }];
+
+        await провести(тяга, 20, [{ reps: 42, gear: жёлтая }]);
+        await провести(тяга, 10, [{ reps: 44, gear: жёлтая }]);
+        await провести(тяга, 2, [{ reps: 38, gear: [...жёлтая, ...красная] }]);
+
+        let inv = inventory.normalize(null);
+        for (const color of ['yellow', 'red']) inv = inventory.add(inv, { kind: 'tube', color, total: 2 }, 1).inventory;
+        await dbService.setSetting(INVENTORY_KEY, inv);
+
+        try {
+            const вид = await screen(monthScreen);
+            const строка = вид.querySelector('.month-ex .month-ex-body');
+
+            equal(строка.querySelectorAll('svg.chart path').length, 1, 'линия только у пары на одной ступени; одинокая точка — кружком');
+            assert(has(строка, 'Линия разорвана там, где менялась резинка'), text(строка));
+        } finally {
+            await dbService.setSetting(INVENTORY_KEY, null);
+        }
+    });
+
+});
+
 describe('Экран «Месяц»: вход и языки', () => {
 
     it('со статистики есть кнопка «Месяц»', async () => {

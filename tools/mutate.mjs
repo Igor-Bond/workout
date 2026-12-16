@@ -664,7 +664,42 @@ const МУТАНТЫ = {
     M248: ["js/core/progress.js", "const закрытые = прошедшие.filter((_, i) => закрыт[i]).map((d) => d.day);", "const закрытые = прошедшие.map((d) => d.day);"],
 
     // Карточка плана рисуется и когда сказать нечего
-    M249: ["js/modules/month.js", "if (!планЕсть && !под.shown.length && !над.shown.length) return '';", ""]
+    M249: ["js/modules/month.js", "if (!планЕсть && !под.shown.length && !над.shown.length) return '';", ""],
+
+    // «Месяц»: графики (Р-270)
+
+    // Линия не рвётся на «другой» ступени
+    M250: ["js/core/month.js", "const ступень = куда === 'up' || куда === 'down' || куда === 'other';", "const ступень = куда === 'up' || куда === 'down';"],
+
+    // Ровно три недели молчания уже рвут линию
+    M251: ["js/core/month.js", "const пропуск = точка.at - прежняя.at > stats.GAP_MS;", "const пропуск = точка.at - прежняя.at >= stats.GAP_MS;"],
+
+    // Долгое молчание линию не рвёт
+    M252: ["js/core/month.js", "if (пропуск || ступень) {", "if (ступень) {"],
+
+    // Разрыв из-за пропуска назван разрывом из-за резинки
+    M253: ["js/core/month.js", "if (ступень) stepBreaks += 1;", "stepBreaks += 1;"],
+
+    // Сегодняшний вес попадает в график
+    M254: ["js/core/month.js", ".filter((r) => r.at >= window.from && r.at < window.to)", ".filter((r) => r.at >= window.from && r.at < window.to + 86400000)"],
+
+    // Вес до окна попадает в график
+    M255: ["js/core/month.js", ".filter((r) => r.at >= window.from && r.at < window.to)", ".filter((r) => r.at < window.to)"],
+
+    // Линия хода рисует объём, а не рабочий результат
+    M256: ["js/core/month.js", "value: точка.top, workoutId", "value: точка.volume, workoutId"],
+
+    // Линия веса рисуется по одному замеру
+    M257: ["js/modules/month.js", "const вес = веса.length >= 2;", "const вес = веса.length >= 1;"],
+
+    // О разрыве из-за резинки говорится и когда его не было
+    M258: ["js/modules/month.js", "${ход.stepBreaks ? ui.html`", "${1 ? ui.html`"],
+
+    // Пустые графики рисуются, когда данных нет
+    M259: ["js/modules/month.js", "if (!занятий && !подходов && !вес) return '';", ""],
+
+    // Столбики занятий рисуются без занятий
+    M260: ["js/modules/month.js", "const занятий = totals.workouts > 0;", "const занятий = true;"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);
