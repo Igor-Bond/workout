@@ -34,6 +34,8 @@ import { t } from '../core/i18n.js';
 import { currentPlan } from './planner.js';
 import { currentInventory, colorLabels } from './inventory.js';
 import { итогСтроками } from './condition.js';
+import { currentHints, кнопкаУбрать, строкаУбранного } from './hints.js';
+import { hints } from '../core/hints.js';
 
 /** Сколько строк каждого рода называть по имени; остальные — одной строкой (§63, Р-207). */
 const СТРОК = { up: 5, down: 3, other: 3 };
@@ -417,8 +419,11 @@ function прогресс({ items, single }, inv) {
     `;
 }
 
-function изменилось(строки) {
-    if (!строки.length) return '';
+function изменилось(все, убранные) {
+    if (!все.length) return '';
+
+    // Убранные не показываются, но и не пропадают молча (Р-273): те же строки, что на «Кондициях»
+    const { shown: строки, hidden: убрано } = hints.split(убранные, все);
 
     return ui.html`
         <div class="card month-card">
@@ -432,9 +437,13 @@ function изменилось(строки) {
                         <button class="link-btn" data-action="ask-coach" data-text="${с.text}">
                             ${t('спросить тренера')}
                         </button>
+
+                        ${кнопкаУбрать(с.text)}
                     </span>
                 </div>
             `)}
+
+            ${строкаУбранного(убрано)}
 
             <p class="hint">
                 ${t('Те же строки, что на «Кондициях»: считает одна и та же функция. Там окно тридцать дней, а не двадцать восемь, поэтому числа могут отличаться на сотню граммов.')}
@@ -450,10 +459,11 @@ function изменилось(строки) {
  * статистике и к «Кондициям», колонка — только вперёд, на экран целиком.
  */
 async function собрать() {
-    const [итог, план, предметы] = await Promise.all([
+    const [итог, план, предметы, убранные] = await Promise.all([
         итогСтроками(),
         currentPlan(),
-        currentInventory()
+        currentInventory(),
+        currentHints()
     ]);
 
     const { сводки, подходы, упражнения, замеры, еда } = итог;
@@ -477,7 +487,7 @@ async function собрать() {
             ${потаблица(таблица, планЕсть, month.weights({ window: окно, weights: замеры }))}
             ${поПлану({ gaps: расхождения, totals: таблица.totals, shifted: таблица.shifted }, планЕсть)}
             ${прогресс(упр, предметы)}
-            ${изменилось(итог.строки)}
+            ${изменилось(итог.строки, убранные)}
         `
     };
 }

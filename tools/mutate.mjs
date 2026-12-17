@@ -760,7 +760,29 @@ const МУТАНТЫ = {
     M278: ["js/modules/month.js", "            ${знак}${w.closed}/${w.planned}", "            ${знак}${t('{сделано} из {всего}', { сделано: w.closed, всего: w.planned })}"],
 
     // У ячейки нет слов для чтеца с экрана
-    M279: ["js/modules/month.js", " aria-label=\"${знак}${t('{сделано} из {всего}', { сделано: w.closed, всего: w.planned })}\">", ">"]
+    M279: ["js/modules/month.js", " aria-label=\"${знак}${t('{сделано} из {всего}', { сделано: w.closed, всего: w.planned })}\">", ">"],
+
+    // ===== «Убрать» у подсказок (Р-273) =====
+
+    M280: ["js/core/hints.js", "    .replace(/\\d+(?:[.,]\\d+)?/g, '#')\n", ""],
+    M281: ["js/core/hints.js", "dates.addDays(dates.startOfDay(now), ДНЕЙ + 1)", "dates.addDays(dates.startOfDay(now), ДНЕЙ)"],
+    M282: ["js/core/hints.js", "dates.addDays(dates.startOfDay(now), ДНЕЙ + 1)", "dates.startOfDay(now) + (ДНЕЙ + 1) * 86400000"],
+    M283: ["js/core/hints.js", "return Number.isFinite(до) && до > now ? до : 0;", "return Number.isFinite(до) && до > 0 ? до : 0;"],
+    M284: ["js/modules/stats.js", "hints.split(убранные, все)", "hints.split(null, все)"],
+    M285: ["js/modules/stats.js", "const { shown: наблюдения, hidden: убрано } = hints.split(убранные, все);\n", "const { shown: наблюдения, hidden: убрано } = hints.split(убранные, все);\n    if (!наблюдения.length) return '';\n"],
+    M286: ["js/core/merge.js", "'inventory', 'hintsHidden',", "'inventory',"],
+    M287: ["js/modules/hints.js", "export const строкаУбранного = (убрано) => убрано.length ? ui.html`", "export const строкаУбранного = (убрано) => false ? ui.html`"],
+    M288: ["js/modules/hints.js", "hints.restore(await currentHints(), тексты)", "hints.restore(await currentHints(), [])"],
+    M289: ["js/modules/condition.js", "убранные: await currentHints()", "убранные: null"],
+    M290: ["js/modules/month.js", "${изменилось(итог.строки, убранные)}", "${изменилось(итог.строки, null)}"],
+    M291: ["js/core/hints.js", "for (const текст of тексты || []) delete hidden[ключ(текст)];\n\n        return { hidden };", "for (const текст of тексты || []) delete hidden[ключ(текст)];\n\n        return { hidden: {} };"],
+    M292: ["js/core/hints.js", "    .trim()\n    .toLowerCase();", "    .trim();"],
+    M293: ["js/core/hints.js", ".replace(/\\d+(?:[.,]\\d+)?/g, '#')", ".replace(/[−+-]?\\d+(?:[.,]\\d+)?/g, '#')"],
+    M294: ["js/core/hints.js", "if (k) hidden[k] =", "hidden[k] ="],
+    M295: ["js/modules/stats.js", "${кнопкаУбрать(н.text)}", ""],
+    M296: ["js/modules/condition.js", "${кнопкаУбрать(с.text)}", ""],
+    M297: ["js/modules/month.js", "${кнопкаУбрать(с.text)}", ""],
+    M298: ["js/modules/hints.js", "hints.hide(await currentHints(), el.dataset.text)", "hints.hide(await currentHints(), '')"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

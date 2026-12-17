@@ -1469,6 +1469,9 @@ export const EN = {
     // Как идёт программа (§63)
     'Как идёт программа': 'How the programme is going',
     'спросить тренера': 'ask the coach',
+    // «Убрать» у подсказок (Р-273)
+    'Убрано на две недели: {n}': 'Hidden for two weeks: {n}',
+    'показать': 'show',
     'принять прибавку': 'accept the step up',
     'Сопротивление потяжелее': 'Heavier resistance',
     'Возьмите резинку жёстче (или укоротите рычаг), а повторения приложение снизит на пятую часть:': 'Take a stiffer band (or shorten the lever) and the app will cut the reps by a fifth:',

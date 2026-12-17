@@ -48,6 +48,8 @@ import { dates } from '../core/dates.js';
 import { haptics } from '../core/haptics.js';
 import { t } from '../core/i18n.js';
 import { app } from '../app.js';
+import { currentHints, кнопкаУбрать, строкаУбранного } from './hints.js';
+import { hints } from '../core/hints.js';
 
 const DAY = 86400000;
 
@@ -774,7 +776,8 @@ export const condition = {
         const траты = расходДня({ профиль, последний, рост, возраст, сводки, rows });
 
         const итог = итогБлок({
-            цель, замеры, последний, группы, rows, еда, расход: траты?.расход || null
+            цель, замеры, последний, группы, rows, еда, расход: траты?.расход || null,
+            убранные: await currentHints()
         });
 
         const тело = await телоБлок({ профиль, замеры, последний, рост, возраст, цель });
@@ -1254,9 +1257,12 @@ export async function итогСтроками() {
  * где по ним принимают решение о ближайшей тренировке (§63).
  */
 function итогБлок(данные) {
-    const строки = строкиИтога({ ...данные, цели: ЦЕЛИ });
+    const все = строкиИтога({ ...данные, цели: ЦЕЛИ });
 
-    if (!строки.length) return null;
+    if (!все.length) return null;
+
+    // Убранные не показываются, но и не пропадают молча (Р-273)
+    const { shown: строки, hidden: убрано } = hints.split(данные.убранные, все);
 
     return ui.html`
         <div class="card">
@@ -1278,9 +1284,13 @@ function итогБлок(данные) {
                             <button class="link-btn" data-action="ask-coach" data-text="${с.text}">
                                 ${t('спросить тренера')}
                             </button>
+
+                            ${кнопкаУбрать(с.text)}
                         </span>
                     </div>
                 `)}
+
+                ${строкаУбранного(убрано)}
 
                 <p class="hint">
                     ${t('Про тело и питание — здесь. Что делать с ближайшей тренировкой — в «Как идёт программа», на статистике.')}

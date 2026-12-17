@@ -24,6 +24,8 @@ import { reserve } from '../core/reserve.js';
 import { haptics } from '../core/haptics.js';
 import { observations } from '../services/howgoing.js';
 import { putQuestion } from './coach.js';
+import { currentHints, кнопкаУбрать, строкаУбранного } from './hints.js';
+import { hints } from '../core/hints.js';
 import { app } from '../app.js';
 import { fold } from '../core/fold.js';
 import { currentWellness, currentActivities } from './watch.js';
@@ -423,8 +425,11 @@ function bodyBlock(weights, range) {
  * в приложении, которое смотрит на пять величин, читается как «оно не
  * работает», а молчание — как молчание.
  */
-function ходБлок(наблюдения, планЕсть) {
-    if (!наблюдения.length) return '';
+function ходБлок(все, планЕсть, убранные) {
+    if (!все.length) return '';
+
+    // Убранные не показываются, но и не пропадают молча (Р-273): под строками сказано сколько
+    const { shown: наблюдения, hidden: убрано } = hints.split(убранные, все);
 
     return ui.html`
         <div class="card">
@@ -472,10 +477,13 @@ function ходБлок(наблюдения, планЕсть) {
                         <button class="link-btn" data-action="ask-coach" data-text="${н.text}">
                             ${t('спросить тренера')}
                         </button>
+
+                        ${кнопкаУбрать(н.text)}
                     </span>
                 </div>
             `)}
 
+            ${строкаУбранного(убрано)}
 
             <p class="hint">
                 ${t('Приложение называет наблюдение и его основание — решаете вы.')}
@@ -607,12 +615,13 @@ export const stats = {
             }));
 
         const ход = await observations();
+        const убранные = await currentHints();
         const часы = await часыБлок();
 
         return ui.html`
             ${ui.title(t('Статистика'))}
 
-            ${ходБлок(ход, planCore.active(объявленный))}
+            ${ходБлок(ход, planCore.active(объявленный), убранные)}
 
             ${часы || ''}
 

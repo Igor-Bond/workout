@@ -1401,6 +1401,9 @@ export const DE = {
     // Как идёт программа (§63)
     'Как идёт программа': 'Wie das Programm läuft',
     'спросить тренера': 'den Trainer fragen',
+    // «Убрать» у подсказок (Р-273)
+    'Убрано на две недели: {n}': 'Für zwei Wochen ausgeblendet: {n}',
+    'показать': 'anzeigen',
     'принять прибавку': 'Steigerung übernehmen',
     'Сопротивление потяжелее': 'Stärkerer Widerstand',
     'Возьмите резинку жёстче (или укоротите рычаг), а повторения приложение снизит на пятую часть:': 'Nimm ein stärkeres Band (oder verkürze den Hebel), die Wiederholungen senkt die App um ein Fünftel:',
