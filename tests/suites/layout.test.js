@@ -46,7 +46,7 @@ import { calendar } from '../../js/modules/calendar.js';
 import { coach } from '../../js/modules/coach.js';
 import { exercise } from '../../js/modules/exercise.js';
 import { guide } from '../../js/modules/guide.js';
-import { planner } from '../../js/modules/planner.js';
+import { planner, PLAN_KEY } from '../../js/modules/planner.js';
 import { program } from '../../js/modules/program.js';
 import { report } from '../../js/modules/report.js';
 import { shares } from '../../js/modules/shares.js';
@@ -60,8 +60,8 @@ const ДЛИННАЯ = '0.5 светлого нефильтрованного, �
 /** Название, какое заводит собеседник по плану от тренера. */
 const ДЛИННОЕ_ИМЯ = 'Сгибание рук с резинкой на бицепс стоя, хват снизу, с паузой в верхней точке';
 
-const проверить = async (модуль, params = []) => {
-    const { лишку, торчат, вразнобой } = await наТелефоне(await модуль.render(params));
+const проверить = async (модуль, params = [], { кнопки = false } = {}) => {
+    const { лишку, торчат, вразнобой, переносы, слиплись } = await наТелефоне(await модуль.render(params));
 
     assert(лишку === 0,
         `шире экрана на ${лишку} точек: ${торчат.join('; ') || 'кто именно — не видно'}`);
@@ -73,6 +73,15 @@ const проверить = async (модуль, params = []) => {
      */
     assert(вразнобой.length === 0,
         `в ряду поля разной высоты: ${вразнобой.join(' | ')}`);
+
+    // Число в ячейке таблицы «Месяца» не переносится (Р-272)
+    assert(переносы.length === 0,
+        `в ячейках таблицы число переехало на вторую строку: ${переносы.join('; ')}`);
+
+    // Кнопки столбиком не слипаются (Р-272). Включается там, где это был живой дефект: на других
+    // экранах (выполнение, план, «Кондиции») кнопки стоят вплотную сознательно
+    assert(!кнопки || слиплись.length === 0,
+        `кнопки или ряды кнопок ближе восьми точек друг к другу: ${слиплись.join(' | ')}`);
 };
 
 describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
@@ -95,7 +104,7 @@ describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
         const e = await seed({ name: ДЛИННОЕ_ИМЯ });
         await workout(e, [[12, 60], [10, 62.5], [8, 65]]);
 
-        await проверить(stats);
+        await проверить(stats, [], { кнопки: true });
     });
 
     it('справочник упражнений', async () => {
@@ -558,10 +567,13 @@ describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
 
             assert(вид.querySelector('.month-ex'), 'строка упражнения на месте — иначе мерить нечего');
             assert(вид.querySelector('.month-table'), 'и таблица по неделям тоже');
+            assert([...вид.querySelectorAll('.month-cell')].some((c) => /\d+\/\d+/.test(c.textContent)),
+                'в таблице есть ячейка «закрыто/в плане» — иначе перенос в ней мерить нечем');
 
-            await проверить(monthScreen);
+            await проверить(monthScreen, [], { кнопки: true });
         } finally {
             await dbService.setSetting(INVENTORY_KEY, null);
+            await dbService.setSetting(PLAN_KEY, null);
         }
     });
 
@@ -603,6 +615,7 @@ describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
             equal(с.тесноВКолонке.join(', '), '', 'и таблица в колонке не прокручивается вбок');
         } finally {
             await dbService.setSetting(INVENTORY_KEY, null);
+            await dbService.setSetting(PLAN_KEY, null);
         }
     });
 
@@ -645,6 +658,7 @@ describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
             assert(!безКласса.колонкаВидна, 'без класса у каркаса колонка не встаёт и на широком');
         } finally {
             await dbService.setSetting(INVENTORY_KEY, null);
+            await dbService.setSetting(PLAN_KEY, null);
         }
     });
 
@@ -679,12 +693,41 @@ describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
         let inv = inventory.normalize(null);
         for (const color of ['yellow', 'red']) inv = inventory.add(inv, { kind: 'tube', color, total: 2 }, 1).inventory;
         await dbService.setSetting(INVENTORY_KEY, inv);
+
+        // План на десять недель с понедельника шесть недель назад: окно «Месяца» целиком внутри него,
+        // и в таблице появляются ячейки «Дней плана» (Р-272) — без плана там одни прочерки
+        const сегодня = dates.startOfDay(Date.now());
+        const понедельник = dates.addDays(dates.addDays(сегодня, -42), -((new Date(dates.addDays(сегодня, -42)).getDay() + 6) % 7));
+        const д = new Date(понедельник);
+        const метка = `${String(д.getDate()).padStart(2, '0')}.${String(д.getMonth() + 1).padStart(2, '0')}.${д.getFullYear()}`;
+
+        await dbService.setSetting(PLAN_KEY, {
+            text: `С ${метка}, 10 недель\nПн ${ДЛИННОЕ_ИМЯ} 3 × 15, пауза 1.5 мин\nСр ${ДЛИННОЕ_ИМЯ} 3 × 15, пауза 1.5 мин\nПт ${ДЛИННОЕ_ИМЯ} 3 × 15, пауза 1.5 мин`,
+            from: понедельник,
+            weeks: 10,
+            days: {}
+        });
     }
 
     /*
      * Проверка обязана уметь падать: рама, которая ничего не меряет, о любой
      * вёрстке отчитается одинаково хорошо.
      */
+    it('замер переносов и просветов вправду видит число на второй строке и слипшиеся кнопки (Р-272)', async () => {
+        const тесная = '<table class="month-table" style="width: 60px"><thead><tr><th style="width: 30px">Неделя</th>'
+            + '<th style="width: 30px">18.11</th></tr></thead>'
+            + '<tbody><tr><th>Дней плана</th><td>✓ 22 из 22</td></tr></tbody></table>';
+
+        const { переносы } = await наТелефоне(тесная);
+
+        assert(переносы.length === 1, `ячейка в тридцать точек с «✓ 22 из 22» обязана быть замечена: ${переносы.join('; ') || 'ничего'}`);
+
+        const { слиплись } = await наТелефоне('<div class="row-links"><button class="btn">Раз</button><button class="btn">Два</button></div>'
+            + '<div class="chips"><button class="chip">Месяц</button></div>');
+
+        assert(слиплись.length >= 1, 'ряд кнопок вплотную к ряду чипов обязан быть замечен');
+    });
+
     it('замер и вправду видит вылезшее', async () => {
         const { лишку, торчат } = await самопроверка();
 

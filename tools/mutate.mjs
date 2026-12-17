@@ -749,7 +749,18 @@ const МУТАНТЫ = {
     M275: ["js/app.js", "const ШИРОКО = '(min-width: 1480px)';", "const ШИРОКО = '(min-width: 1200px)';"],
 
     // Ошибка сборки колонки роняет отрисовку и не попадает в журнал
-    M276: ["js/app.js", "            journal.add(e, '[Колонка] Месяц');\n", ""]
+    M276: ["js/app.js", "            journal.add(e, '[Колонка] Месяц');\n", ""],
+
+    // ===== По скринам 17.12.2026 (Р-272) =====
+
+    // Кнопки столбиком слипаются: нижнего отступа нет
+    M277: ["css/style.css", "    cursor: pointer;\n    margin-bottom: 10px;\n    min-height: 44px;\n}", "    cursor: pointer;\n    margin-bottom: 0;\n    min-height: 44px;\n}"],
+
+    // В ячейке «Дней плана» снова слова: «✓ 2 из 2» не влезает в колонку недели
+    M278: ["js/modules/month.js", "            ${знак}${w.closed}/${w.planned}", "            ${знак}${t('{сделано} из {всего}', { сделано: w.closed, всего: w.planned })}"],
+
+    // У ячейки нет слов для чтеца с экрана
+    M279: ["js/modules/month.js", " aria-label=\"${знак}${t('{сделано} из {всего}', { сделано: w.closed, всего: w.planned })}\">", ">"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

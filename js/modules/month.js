@@ -61,9 +61,14 @@ function ячейкаДней(w) {
 
     const знак = w.state === health.ХОРОШО ? '✓ ' : w.state === health.СМОТРЕТЬ ? '! ' : '';
 
+    /*
+     * «2/2», а не «2 из 2» (Р-272): колонка недели в таблице — шестая часть карточки, и
+     * «✓ 2 из 2» в неё не влезало, а «✓ 2 of 2» и «✓ 2 von 2» не влезли бы тем более.
+     * Слова остаются для чтеца с экрана и под таблицей («закрыто 7 из 8»).
+     */
     return ui.html`
-        <td class="month-cell ${ПОМЕТКА[w.state] || ''}">
-            ${знак}${t('{сделано} из {всего}', { сделано: w.closed, всего: w.planned })}
+        <td class="month-cell ${ПОМЕТКА[w.state] || ''}" aria-label="${знак}${t('{сделано} из {всего}', { сделано: w.closed, всего: w.planned })}">
+            ${знак}${w.closed}/${w.planned}
         </td>
     `;
 }
@@ -493,11 +498,10 @@ export const monthScreen = {
             до: dates.formatShort(dates.addDays(окно.to, -1))
         }));
 
+        // Обычными кнопками столбиком: в ряду зазор четыре точки, и широкие кнопки слипаются (Р-272)
         const ссылки = ui.html`
-            <div class="row-links">
-                <button class="btn btn-ghost" data-action="nav" data-screen="condition">${t('Кондиции и нагрузка')}</button>
-                <button class="btn btn-ghost" data-action="nav" data-screen="stats">${t('← К статистике')}</button>
-            </div>
+            <button class="btn btn-ghost" data-action="nav" data-screen="condition">${t('Кондиции и нагрузка')}</button>
+            <button class="btn btn-ghost" data-action="nav" data-screen="stats">${t('← К статистике')}</button>
         `;
 
         if (пусто) {

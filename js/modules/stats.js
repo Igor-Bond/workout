@@ -629,14 +629,19 @@ export const stats = {
                 Но искать его человеку негде, кроме как рядом с остальными
                 числами, — значит ссылка стоит тут.
             -->
-            <div class="row-links">
-                <button class="btn btn-ghost" data-action="nav" data-screen="month">
-                    ${t('Месяц: четыре недели')}
-                </button>
-                <button class="btn btn-ghost" data-action="nav" data-screen="condition">
-                    ${t('Кондиции и нагрузка')}
-                </button>
-            </div>
+            <!--
+                Обычными кнопками, а не рядом «row-links» (Р-272).
+
+                В ряду у кнопки нет нижнего отступа, а зазор между кнопками четыре точки: две
+                широкие кнопки, стоящие друг под другом, слипались, а переключатель периода
+                под ними упирался в нижнюю.
+            -->
+            <button class="btn btn-ghost" data-action="nav" data-screen="month">
+                ${t('Месяц: четыре недели')}
+            </button>
+            <button class="btn btn-ghost" data-action="nav" data-screen="condition">
+                ${t('Кондиции и нагрузка')}
+            </button>
 
             <div class="chips">${periodChips}</div>
 

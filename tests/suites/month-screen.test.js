@@ -11,6 +11,7 @@ import { dbService } from '../../js/services/db.js';
 import { monthScreen } from '../../js/modules/month.js';
 import { stats } from '../../js/modules/stats.js';
 import { INVENTORY_KEY } from '../../js/modules/inventory.js';
+import { PLAN_KEY } from '../../js/modules/planner.js';
 import { inventory } from '../../js/core/inventory.js';
 import { dates } from '../../js/core/dates.js';
 import { seed, text, screen, workout } from '../helpers/dom.js';
@@ -242,6 +243,72 @@ describe('Экран «Месяц»: графики', () => {
             await dbService.setSetting(INVENTORY_KEY, null);
         }
     });
+
+});
+
+describe('Экран «Месяц»: дни плана в таблице (Р-272)', () => {
+
+    /** План на десять недель с понедельника шесть недель назад: окно «Месяца» целиком внутри него. */
+    async function сПланом() {
+        const присед = await seed({ name: 'Присед', kind: 'reps', group: 'Ноги' });
+
+        const сегодня = dates.startOfDay(Date.now());
+        const шестьНедель = dates.addDays(сегодня, -42);
+        const понедельник = dates.addDays(шестьНедель, -((new Date(шестьНедель).getDay() + 6) % 7));
+        const д = new Date(понедельник);
+        const метка = `${String(д.getDate()).padStart(2, '0')}.${String(д.getMonth() + 1).padStart(2, '0')}.${д.getFullYear()}`;
+
+        await dbService.setSetting(PLAN_KEY, {
+            text: `С ${метка}, 10 недель\nПн Присед 3 × 15, пауза 1.5 мин\nСр Присед 3 × 15, пауза 1.5 мин\nПт Присед 3 × 15, пауза 1.5 мин`,
+            from: понедельник,
+            weeks: 10,
+            days: {}
+        });
+
+        await workout(присед, [[15], [14], [13]], { at: назад(20) });
+        await workout(присед, [[20], [18], [16]], { at: назад(2) });
+    }
+
+    /** Ячейки строки «Дней плана»: только те, где есть счёт, а не прочерк. */
+    const счёт = (вид) => [...вид.querySelectorAll('.month-cell')].filter((c) => /\d+\/\d+/.test(c.textContent));
+
+    it('«закрыто/в плане» одним коротким числом, а слова — для чтеца с экрана', async () => {
+        await сПланом();
+
+        try {
+            const вид = await screen(monthScreen);
+            const ячейки = счёт(вид);
+
+            assert(ячейки.length > 0, `в таблице нет ячейки со счётом дней плана: ${text(вид)}`);
+
+            for (const ячейка of ячейки) {
+                assert(!/ из /.test(ячейка.textContent), `в ячейке слова: «${ячейка.textContent.trim()}»`);
+                assert(/ из /.test(ячейка.getAttribute('aria-label') || ''),
+                    `у ячейки «${ячейка.textContent.trim()}» нет слов для чтеца: ${ячейка.getAttribute('aria-label')}`);
+            }
+        } finally {
+            await dbService.setSetting(PLAN_KEY, null);
+        }
+    });
+
+    for (const lang of TARGETS) {
+        it(`на языке ${lang} ячейка не длиннее, чем по-русски: слова только для чтеца`, async () => {
+            await сПланом();
+
+            try {
+                const вид = await inLang(lang, () => screen(monthScreen));
+                const ячейки = счёт(вид);
+
+                assert(ячейки.length > 0, 'ячейка со счётом есть');
+                assert(ячейки.every((c) => /^[✓! ]*\d+\/\d+$/.test(c.textContent.trim())),
+                    `в ячейке не только число: ${ячейки.map((c) => c.textContent.trim()).join(' | ')}`);
+                assert(ячейки.every((c) => /(of|von)/.test(c.getAttribute('aria-label') || '')),
+                    `слова для чтеца не переведены: ${ячейки.map((c) => c.getAttribute('aria-label')).join(' | ')}`);
+            } finally {
+                await dbService.setSetting(PLAN_KEY, null);
+            }
+        });
+    }
 
 });
 
