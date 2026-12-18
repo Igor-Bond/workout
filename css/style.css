@@ -2606,7 +2606,11 @@ svg.heatmap { display: block; }
 .dialog-tall { overflow: hidden; }
 
 .dialog-title { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
-.dialog-text { font-size: 0.8125rem; color: var(--text-dim); margin-bottom: 16px; }
+/*
+ * Переводы строк в тексте окна сохраняются (Р-274). Без этого десять записей журнала
+ * ошибок — дата, место и сообщение — сливались в один сплошной абзац.
+ */
+.dialog-text { font-size: 0.8125rem; color: var(--text-dim); margin-bottom: 16px; white-space: pre-line; }
 
 /*
  * Длинный текст окна выбора прокручивается сам, а варианты остаются на виду (Р-274).

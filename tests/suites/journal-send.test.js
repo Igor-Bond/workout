@@ -270,6 +270,8 @@ describe('Журнал ошибок: окно целиком на экране',
             const текст = док.querySelector('.dialog-text');
 
             assert(текст.scrollHeight > текст.clientHeight, 'список ошибок влез целиком, и проверка ничего не проверяет');
+            assert(док.defaultView.getComputedStyle(текст).whiteSpace === 'pre-line',
+                'переводы строк не сохраняются: записи журнала слипаются в один абзац');
             assert(нижний('.dialog-option:last-child') <= низ + 1,
                 `последний вариант под списком, за краем окна: ${нижний('.dialog-option:last-child')} > ${низ}`);
             assert(нижний('.dialog-actions') <= низ + 1, 'кнопка «Отмена» за краем окна');

@@ -795,7 +795,8 @@ const МУТАНТЫ = {
     M305: ["js/modules/profile.js", "        await скопироватьЖурнал(текст);\n    }\n}", "    }\n}"],
     M306: ["js/modules/profile.js", "if (typeof navigator.share === 'function') {", "if (true) {"],
     M307: ["js/modules/profile.js", "скопируйте его сами.')}\\n\\n${текст}`", "скопируйте его сами.')}`"],
-    M308: ["js/modules/profile.js", "text: `${e.message}\\n\\n${t('Выберите «Скопировать» и пришлите журнал сами.')}`", "text: e.message"]
+    M308: ["js/modules/profile.js", "text: `${e.message}\\n\\n${t('Выберите «Скопировать» и пришлите журнал сами.')}`", "text: e.message"],
+    M309: ["css/style.css","margin-bottom: 16px; white-space: pre-line; }","margin-bottom: 16px; }"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);
