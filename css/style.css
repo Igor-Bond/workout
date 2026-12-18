@@ -2608,6 +2608,19 @@ svg.heatmap { display: block; }
 .dialog-title { font-size: 1rem; font-weight: 700; margin-bottom: 8px; }
 .dialog-text { font-size: 0.8125rem; color: var(--text-dim); margin-bottom: 16px; }
 
+/*
+ * Длинный текст окна выбора прокручивается сам, а варианты остаются на виду (Р-274).
+ *
+ * Журнал ошибок — десять записей в несколько строк — выше экрана телефона: варианты
+ * оказывались под ним, и до «скопировать» надо было догадаться прокрутить окно. Треть
+ * высоты текст занимает целиком; больше — прокручивается внутри.
+ */
+.dialog-text-scroll {
+    max-height: calc(var(--app-height) * 0.3);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
 .dialog-options { margin-bottom: 14px; }
 
 .dialog-option {

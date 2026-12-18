@@ -49,6 +49,7 @@ await import('./suites/inventory-session.test.js');
 await import('./suites/month.test.js');
 await import('./suites/month-screen.test.js');
 await import('./suites/hints.test.js');
+await import('./suites/journal-send.test.js');
 await import('./suites/side-panel.test.js');
 await import('./suites/reserve.test.js');
 await import('./suites/prompt.test.js');

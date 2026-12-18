@@ -559,7 +559,7 @@ export const dialog = {
         return open(ui.html`
             <div class="dialog" role="dialog" aria-modal="true">
                 <div class="dialog-title">${title}</div>
-                ${text ? ui.raw(`<div class="dialog-text">${ui.esc(text)}</div>`) : ''}
+                ${text ? ui.raw(`<div class="dialog-text dialog-text-scroll">${ui.esc(text)}</div>`) : ''}
                 <div class="dialog-options">${list}</div>
                 <div class="dialog-actions">
                     <button class="btn btn-ghost" data-value="">${cancelText}</button>

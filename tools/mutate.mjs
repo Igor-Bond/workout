@@ -782,7 +782,20 @@ const МУТАНТЫ = {
     M295: ["js/modules/stats.js", "${кнопкаУбрать(н.text)}", ""],
     M296: ["js/modules/condition.js", "${кнопкаУбрать(с.text)}", ""],
     M297: ["js/modules/month.js", "${кнопкаУбрать(с.text)}", ""],
-    M298: ["js/modules/hints.js", "hints.hide(await currentHints(), el.dataset.text)", "hints.hide(await currentHints(), '')"]
+    M298: ["js/modules/hints.js", "hints.hide(await currentHints(), el.dataset.text)", "hints.hide(await currentHints(), '')"],
+
+    // ===== Журнал ошибок: вынести из приложения (Р-274) =====
+
+    M299: ["js/core/dialog.js", "class=\"dialog-text dialog-text-scroll\"", "class=\"dialog-text\""],
+    M300: ["css/style.css", "max-height: calc(var(--app-height) * 0.3);", "max-height: none;"],
+    M301: ["js/modules/profile.js", "at: new Date().toISOString(),", "at: Date.now(),"],
+    M302: ["js/modules/profile.js", "    if (выбор === 'copy') return скопироватьЖурнал(await журналСоСведениями(текст));\n", ""],
+    M303: ["js/modules/profile.js", "return `${сведения.join('\\n')}\\n\\n${текст}`;", "return текст;"],
+    M304: ["js/modules/profile.js", "        if (e?.name === 'AbortError') return;\n", ""],
+    M305: ["js/modules/profile.js", "        await скопироватьЖурнал(текст);\n    }\n}", "    }\n}"],
+    M306: ["js/modules/profile.js", "if (typeof navigator.share === 'function') {", "if (true) {"],
+    M307: ["js/modules/profile.js", "скопируйте его сами.')}\\n\\n${текст}`", "скопируйте его сами.')}`"],
+    M308: ["js/modules/profile.js", "text: `${e.message}\\n\\n${t('Выберите «Скопировать» и пришлите журнал сами.')}`", "text: e.message"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);
