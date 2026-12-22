@@ -796,7 +796,12 @@ const МУТАНТЫ = {
     M306: ["js/modules/profile.js", "if (typeof navigator.share === 'function') {", "if (true) {"],
     M307: ["js/modules/profile.js", "скопируйте его сами.')}\\n\\n${текст}`", "скопируйте его сами.')}`"],
     M308: ["js/modules/profile.js", "text: `${e.message}\\n\\n${t('Выберите «Скопировать» и пришлите журнал сами.')}`", "text: e.message"],
-    M309: ["css/style.css","margin-bottom: 16px; white-space: pre-line; }","margin-bottom: 16px; }"]
+    M309: ["css/style.css","margin-bottom: 16px; white-space: pre-line; }","margin-bottom: 16px; }"],
+    M310: ["js/modules/session.js", "{ background: isBackground, shape: true }", "{ background: isBackground }"],
+    M311: ["js/core/engine.js", "? 'rows' : 'plain';", "? 'plain' : 'plain';"],
+    M312: ["js/core/engine.js", "&& (!shape || engine.shape(w) === вид))", "&& true)"],
+    M313: ["js/core/engine.js", "return engine.sameDays(workout, workouts, { background, shape })[0] || null;", "return engine.sameDays(workout, workouts, { background })[0] || null;"],
+    M314: ["js/core/engine.js", "(workout?.plan || []).some((p) => Number(p?.restSeconds) > 0)", "(workout?.plan || []).some((p) => Number(p?.restSeconds) > 0) || workout?.sequence === 'linear'"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

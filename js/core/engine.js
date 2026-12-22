@@ -51,8 +51,25 @@ export const engine = {
      * упражнение стоит и в утренней зарядке, и в дневной тренировке, состав у них
      * может совпасть, а работы это разные. Незавершённая и удалённая — не в счёт.
      */
-    sameDay(workout, workouts = [], { background = () => false } = {}) {
-        return engine.sameDays(workout, workouts, { background })[0] || null;
+    sameDay(workout, workouts = [], { background = () => false, shape = false } = {}) {
+        return engine.sameDays(workout, workouts, { background, shape })[0] || null;
+    },
+
+    /**
+     * Вид дня — как он записан в плане, без чисел (Р-275).
+     *
+     * Круговой день пишется с паузой в строке («Сгибание … (пауза 1 мин) +
+     * Пресс …, пауза 10 мин»), день по очереди — без пауз в строках, с одной
+     * паузой дня. Тяжёлый и лёгкий понедельник бывают из одних и тех же
+     * упражнений, и отличает их только это: состав у них один (Р-219).
+     *
+     * Числа и слово «по одному» сюда не входят намеренно. Числа: поправить
+     * десять минут на восемь не значит завести другой день. Слово: с него
+     * день начинается, а сделанное в прошлый раз его перебивает (Р-221), и
+     * для этого прошлый раз должен быть тем же днём, а не днём без слова.
+     */
+    shape(workout) {
+        return (workout?.plan || []).some((p) => Number(p?.restSeconds) > 0) ? 'rows' : 'plain';
     },
 
     /**
@@ -62,15 +79,17 @@ export const engine = {
      * последняя с этим составом — соседний день другой схемы. Последнюю той же
      * схемы ищут среди этого списка.
      */
-    sameDays(workout, workouts = [], { background = () => false } = {}) {
+    sameDays(workout, workouts = [], { background = () => false, shape = false } = {}) {
         const состав = engine.composition(workout?.plan);
         if (!состав) return [];
 
         const фон = !!background(workout);
+        const вид = shape ? engine.shape(workout) : null;
 
         return [...workouts]
             .filter((w) => w && w.id !== workout.id && w.status === 'done' && !w.deletedAt
-                && !!background(w) === фон && engine.composition(w.plan) === состав)
+                && !!background(w) === фон && engine.composition(w.plan) === состав
+                && (!shape || engine.shape(w) === вид))
             .sort((a, b) => b.startedAt - a.startedAt);
     },
 

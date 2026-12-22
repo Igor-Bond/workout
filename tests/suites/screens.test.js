@@ -6434,12 +6434,31 @@ describe('Память дня: порядок и прошлый раз', () => {
 
     const DAY = 86400000;
 
+    /**
+     * Как день записан в плане: паузы строк, пауза дня и слово «по одному».
+     * Тяжёлый день — «(пауза 1 мин) … пауза 10 мин», лёгкий — «пауза 5 мин, по одному».
+     */
+    const ТЯЖЁЛЫЙ = { строки: [60], пауза: 600 };
+    const ЛЁГКИЙ = { пауза: 300, слово: 'linear' };
+    const ПРЕЖНИЙ = { пауза: 300 };
+
+    const схемаНаТренировке = ({ пауза, слово }) => ({
+        ...(пауза ? { restSeconds: пауза } : {}),
+        ...(слово ? { sequence: слово } : {})
+    });
+
     /** Завершённая тренировка: подходы идут в этом порядке — [id упражнения, повторы]. */
-    async function прошлая(plan, подходы, { дней = 3, выбор = null } = {}) {
+    async function прошлая(plan, подходы, { дней = 3, выбор = null, схема = null } = {}) {
         const w = await dbService.createWorkout({
             type: 'Силовая',
-            plan: plan.map((exerciseId) => ({ exerciseId, plannedSets: 3, targetReps: 20, skipped: false }))
+            plan: plan.map((exerciseId, i) => ({
+                exerciseId, plannedSets: 3, targetReps: 20, skipped: false,
+                ...(схема?.строки?.[i] ? { restSeconds: схема.строки[i] } : {})
+            }))
         });
+
+        // Паузы и слово плана, с которыми день был записан (Р-275)
+        if (схема) await dbService.updateWorkout(w.id, схемаНаТренировке(схема));
 
         const at = Date.now() - дней * DAY;
         const счёт = {};
@@ -6463,12 +6482,16 @@ describe('Память дня: порядок и прошлый раз', () => {
     }
 
     /** Новая тренировка с этим составом — и режим, с которого она началась. */
-    async function начатая(plan, sequence) {
+    async function начатая(plan, sequence, схема = null) {
         const w = await dbService.createWorkout({
             type: 'Силовая',
-            plan: plan.map((exerciseId) => ({ exerciseId, plannedSets: 3, targetReps: 20, skipped: false }))
+            plan: plan.map((exerciseId, i) => ({
+                exerciseId, plannedSets: 3, targetReps: 20, skipped: false,
+                ...(схема?.строки?.[i] ? { restSeconds: схема.строки[i] } : {})
+            }))
         });
 
+        if (схема) await dbService.updateWorkout(w.id, схемаНаТренировке(схема));
         if (sequence) await dbService.updateWorkout(w.id, { sequence });
 
         const view = await screen(session);
@@ -6565,6 +6588,86 @@ describe('Память дня: порядок и прошлый раз', () => {
 
             equal(режим, 'linear');
             assert(!подсказка, 'про прошлый раз не говорится: то же самое сказано в плане');
+
+            await dbService.finishWorkout(w.id);
+        });
+    });
+
+    /*
+     * Тяжёлый и лёгкий день из одного состава (Р-275).
+     *
+     * «Сгибание + Пресс» стоит в плане каждый понедельник: тяжёлым кругом
+     * («пауза 1 мин … 10 мин») и лёгким по одному («5 мин, по одному»).
+     * Прошлым разом считалась последняя тренировка с этим составом — то есть
+     * соседний день другой схемы: тяжёлый понедельник стартовал по одному
+     * с минутой между подходами сгибания, а лёгкий — кругом.
+     */
+    it('тяжёлый день берёт порядок у прошлого тяжёлого, а не у лёгкого с тем же составом', async () => {
+        const а = await seed({ name: 'Сгибание', kind: 'reps' });
+        const б = await dbService.createExercise({ name: 'Пресс', kind: 'reps' });
+
+        // Две недели назад — тяжёлый, по кругу; неделю назад — лёгкий, по одному
+        await прошлая([а.id, б.id], [[а.id, 50], [б.id, 25], [а.id, 50], [б.id, 25]], { дней: 14, схема: ТЯЖЁЛЫЙ });
+        await прошлая([а.id, б.id], [[а.id, 30], [а.id, 30], [б.id, 20], [б.id, 20]], { дней: 7, схема: ЛЁГКИЙ });
+
+        await снастройкой('linear', async () => {
+            const { режим, подсказка, w } = await начатая([а.id, б.id], null, ТЯЖЁЛЫЙ);
+
+            equal(режим, 'circuit', 'тяжёлый день продолжает прошлый тяжёлый, а не лёгкий');
+            assert(подсказка, 'и говорит, откуда порядок');
+
+            await dbService.finishWorkout(w.id);
+        });
+    });
+
+    it('лёгкий день с «по одному» в плане не уходит в круг из-за прошлого тяжёлого', async () => {
+        const а = await seed({ name: 'Сгибание', kind: 'reps' });
+        const б = await dbService.createExercise({ name: 'Пресс', kind: 'reps' });
+
+        // Прошлый такой же состав — тяжёлый круг; лёгкого ещё не было
+        await прошлая([а.id, б.id], [[а.id, 50], [б.id, 25], [а.id, 50], [б.id, 25]], { дней: 7, схема: ТЯЖЁЛЫЙ });
+
+        await снастройкой('circuit', async () => {
+            const { режим, view, w } = await начатая([а.id, б.id], null, ЛЁГКИЙ);
+
+            equal(режим, 'linear', 'в плане «по одному», а тот круг был другой схемы');
+            assert(!text(view).includes('как в прошлый раз'), 'прошлый раз здесь не причём');
+            assert(!text(view).includes('В плане сказано'), 'и плану возражать нечем');
+
+            await dbService.finishWorkout(w.id);
+        });
+    });
+
+    it('тот же лёгкий день идёт так, как прошлый лёгкий: «сейчас и в следующий раз» сохраняется', async () => {
+        const а = await seed({ name: 'Сгибание', kind: 'reps' });
+        const б = await dbService.createExercise({ name: 'Пресс', kind: 'reps' });
+
+        // Прошлый лёгкий человек повёл кругом, хотя в плане «по одному» — так и дальше
+        await прошлая([а.id, б.id], [[а.id, 30], [б.id, 20], [а.id, 30], [б.id, 20]], { дней: 14, схема: ЛЁГКИЙ });
+        await прошлая([а.id, б.id], [[а.id, 50], [б.id, 25], [а.id, 50], [б.id, 25]], { дней: 7, схема: ТЯЖЁЛЫЙ });
+
+        await снастройкой('linear', async () => {
+            const { режим, view, w } = await начатая([а.id, б.id], null, ЛЁГКИЙ);
+
+            equal(режим, 'circuit', 'прошлый лёгкий шёл кругом');
+            assert(text(view).includes('В плане сказано «по одному»'));
+
+            await dbService.finishWorkout(w.id);
+        });
+    });
+
+    it('тяжёлый день после прежнего плана без своих пауз: тот день другой схемы, начинается по настройке', async () => {
+        const а = await seed({ name: 'Махи', kind: 'reps' });
+        const б = await dbService.createExercise({ name: 'Разведение', kind: 'reps' });
+
+        // Старый вторник: «пауза 5 мин» без паузы строки, всегда по одному
+        await прошлая([а.id, б.id], [[а.id, 30], [а.id, 30], [б.id, 18], [б.id, 18]], { дней: 40, схема: ПРЕЖНИЙ });
+
+        await снастройкой('circuit', async () => {
+            const { режим, подсказка, w } = await начатая([а.id, б.id], null, ТЯЖЁЛЫЙ);
+
+            equal(режим, 'circuit', 'у тяжёлого дня с паузой в строке истории по этой схеме нет');
+            assert(!подсказка);
 
             await dbService.finishWorkout(w.id);
         });

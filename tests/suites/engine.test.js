@@ -461,6 +461,34 @@ describe('Состав тренировки и порядок по истори�
         equal(engine.sameDays(день('х', []), тренировки), []);
     });
 
+    it('вид дня — круг с паузой в строке или «по одному», числа и паузы дня его не меняют (Р-275)', () => {
+        const круг = { plan: [{ exerciseId: 'а', restSeconds: 60 }, { exerciseId: 'б' }], restSeconds: 600 };
+        const очередь = { plan: [{ exerciseId: 'а' }, { exerciseId: 'б' }], restSeconds: 300, sequence: 'linear' };
+
+        equal(engine.shape(круг), 'rows');
+        equal(engine.shape(очередь), 'plain');
+        equal(engine.shape({ plan: [{ exerciseId: 'а' }] }), 'plain', 'без записи в плане — просто день');
+        equal(engine.shape({ ...круг, restSeconds: 480 }), engine.shape(круг), 'десять минут на восемь — тот же день');
+        equal(engine.shape({ ...очередь, sequence: undefined }), engine.shape(очередь), 'слово «по одному» вид не меняет (Р-221)');
+        equal(engine.shape(null), 'plain', 'и без тренировки не падает');
+    });
+
+    it('с видом дня «тот же день» ищется среди дней той же записи, а без него — как прежде', () => {
+        const круг = (id, startedAt, extra = {}) => ({
+            ...день(id, ['а', 'б'], { startedAt, ...extra }),
+            plan: [{ exerciseId: 'а', restSeconds: 60 }, { exerciseId: 'б' }]
+        });
+        const очередь = (id, startedAt) => день(id, ['а', 'б'], { startedAt, sequence: 'linear' });
+
+        const сейчас = круг('сейчас', 9999);
+        const тренировки = [круг('давнокруг', 1000), очередь('неделю', 5000), круг('удалён', 7000, { deletedAt: 1 })];
+
+        equal(engine.sameDay(сейчас, тренировки)?.id, 'неделю', 'без вида — последняя с этим составом, хоть соседняя схема');
+        equal(engine.sameDay(сейчас, тренировки, { shape: true })?.id, 'давнокруг', 'с видом — последняя того же вида');
+        equal(engine.sameDays(сейчас, тренировки, { shape: true }).map((w) => w.id), ['давнокруг']);
+        equal(engine.sameDay(очередь('х', 9999), [круг('к', 1000)], { shape: true }), null, 'того же вида нет — null');
+    });
+
     it('упражнения одно за другим — «по одному»', () => {
         equal(engine.sequenceOf(ряд('а', 'а', 'а', 'б', 'б', 'б', 'в', 'в', 'в')), 'linear');
     });
