@@ -19,7 +19,7 @@
  * иначе у пользователей останется старый кэш.
  */
 
-const APP_VERSION = 'v353';
+const APP_VERSION = 'v354';
 
 // По префиксу активация отличает свои прежние кэши от кэшей соседей по
 // адресу — см. там
@@ -96,6 +96,10 @@ const PRECACHE_URLS = [
     'js/core/updater.js',
     'js/core/chart.js',
     'js/core/plan.js',
+    'js/core/planrules.js',
+    'js/core/planrules-data.js',
+    'js/core/plangen.js',
+    'js/core/plangen-text.js',
     'js/core/presets.js',
     'js/core/records.js',
     'js/core/report.js',
@@ -141,6 +145,7 @@ const PRECACHE_URLS = [
     'js/modules/home.js',
     'js/modules/plan.js',
     'js/modules/planner.js',
+    'js/modules/plangen.js',
     'js/modules/athlete.js',
     'js/modules/inventory.js',
     'js/modules/hints.js',

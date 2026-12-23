@@ -801,7 +801,69 @@ const МУТАНТЫ = {
     M311: ["js/core/engine.js", "? 'rows' : 'plain';", "? 'plain' : 'plain';"],
     M312: ["js/core/engine.js", "&& (!shape || engine.shape(w) === вид))", "&& true)"],
     M313: ["js/core/engine.js", "return engine.sameDays(workout, workouts, { background, shape })[0] || null;", "return engine.sameDays(workout, workouts, { background })[0] || null;"],
-    M314: ["js/core/engine.js", "(workout?.plan || []).some((p) => Number(p?.restSeconds) > 0)", "(workout?.plan || []).some((p) => Number(p?.restSeconds) > 0) || workout?.sequence === 'linear'"]
+    M314: ["js/core/engine.js", "(workout?.plan || []).some((p) => Number(p?.restSeconds) > 0)", "(workout?.plan || []).some((p) => Number(p?.restSeconds) > 0) || workout?.sequence === 'linear'"],
+
+    // ----- Правила плана и составитель (Р-276) -----
+    // Круг: пауза первого упражнения проверяется только на «есть ли», а не на величину
+    M315: ["js/core/planrules.js", "if (пауза(a.rest) !== rules.circuit.firstRest) {", "if (пауза(a.rest) == null) {"],
+    // Круг: своя пауза у добора не считается ошибкой, а её отсутствие — считается
+    M316: ["js/core/planrules.js", "if (b.rest != null) добавить('circuit-second-rest'", "if (b.rest == null) добавить('circuit-second-rest'"],
+    // Круг: между кругами сверяется с пятью минутами вместо десяти
+    M317: ["js/core/planrules.js", "if (междуКругами() !== rules.circuit.roundRest) {", "if (междуКругами() !== rules.oneByOne.rest) {"],
+    // Ступень не требуется в первой неделе, где она уже обязана стоять
+    M318: ["js/core/planrules.js", "if (week < rules.bands.fromWeek) continue;", "if (week <= rules.bands.fromWeek) continue;"],
+    // Повторения на ступени не проверяются в первой неделе, где они обязаны сходиться
+    M319: ["js/core/planrules.js", "if (week < rules.bands.repsFromWeek) continue;", "if (week <= rules.bands.repsFromWeek) continue;"],
+    // Лёгкий день: ошибкой считается «по одному», а не круг
+    M320: ["js/core/planrules.js", "if (!подряд) добавить('light-needs-linear'", "if (подряд) добавить('light-needs-linear'"],
+    // Суббота: ошибкой считается верная пауза между кругами
+    M321: ["js/core/planrules.js", "if (междуКругами() !== rules.saturday.roundRest) {", "if (междуКругами() === rules.saturday.roundRest) {"],
+    // Повторения на ступени округляются вниз, а не «.5» вверх
+    M322: ["js/core/planrules-data.js", "Math.floor(база * коэффициент + 0.5)", "Math.floor(база * коэффициент)"],
+    // Исключение сгибания 50 на жёлтой даёт 43 вместо 42
+    M323: ["js/core/planrules-data.js", "{ 50: { 0.85: 42 } }", "{ 50: { 0.85: 43 } }"],
+    // Две подряд недели сворачиваются в диапазон («3–4»), хотя договорено от трёх
+    M324: ["js/core/planrules.js", "if (j - i >= 2) части.push(", "if (j - i >= 1) части.push("],
+    // Красная допускается через одну неделю после жёлтой, а не через две
+    M325: ["js/core/plangen.js", "вход.redFrom < вход.yellowFrom + 2", "вход.redFrom < вход.yellowFrom + 1"],
+    // Верхняя граница чисел ввода не включена
+    M326: ["js/core/plangen.js", "Number.isInteger(n) && n >= от && n <= до", "Number.isInteger(n) && n >= от && n < до"],
+    // Началом плана допускается воскресенье вместо понедельника
+    M327: ["js/core/plangen.js", "дата.getDay() !== 1", "дата.getDay() !== 0"],
+    // Утверждение плана с нарушениями не спрашивает согласия
+    M328: ["js/modules/planner.js", "if (нарушения.length) {", "if (false && нарушения.length) {"],
+    // Недели «А» и «Б» поменяны местами
+    M329: ["js/core/plangen-text.js", "const вариантА = недели.includes(номер);", "const вариантА = !недели.includes(номер);"],
+    // Числа на жёлтой в правилах считаются по красной
+    M330: ["js/core/plangen-text.js", "const Y = LADDER.yellow.factor;", "const Y = LADDER.red.factor;"],
+    // Собранный план не проходит проверку по правилам
+    M331: ["js/core/plangen.js", "const замечания = несходится.length ? [] : planrules.check(разобран, { rules: правила, groupOf });", "const замечания = [];"],
+    // Замечания проверки не запрещают выдачу плана
+    M332: ["js/core/plangen.js", "ok: !несходится.length && !замечания.length,", "ok: !несходится.length,"],
+    // Сверка с разбором ругается на воскресенье без занятия
+    M333: ["js/core/plangen.js", "if (wd === 0 && д.session)", "if (wd === 0 && !д.session)"],
+    // Кнопка «Взять» кладёт в черновик и нечистый план
+    M334: ["js/modules/plangen.js", "const итог = plangen.generate(форма || начальная());\n\n    // Кнопка есть только у чистого плана, но форма могла измениться между рисованием и нажатием\n    if (!итог.ok) return;", "const итог = plangen.generate(форма || начальная());"],
+    // Пауза между кругами берётся только из паузы дня, «между кругами» и пауза последнего упражнения не слышны
+    M335: ["js/core/planrules.js", "const междуКругами = () => пауза(день.roundRest) ?? пауза(строки[строки.length - 1].rest) ?? пауза(день.rest);", "const междуКругами = () => пауза(день.rest);"],
+    // Число сгибания не привязано к неделе «А» или «Б»
+    M336: ["js/core/planrules.js", "(!в.letter || в.letter === буква)", "(!в.letter || true)"],
+    // День странной формы молча выпадает из проверки и не попадает в отчёт
+    M337: ["js/core/planrules.js", "} else if (!суббота && строки.length >= 2) {", "} else if (false) {"],
+    // Упражнение, которого правила не знают, объявляется нарушителем из-за ступени
+    M338: ["js/core/planrules.js", "if (безСтупени.has(k) || rules.groups[k]) добавить('step-forbidden'", "if (true) добавить('step-forbidden'"],
+    // Группа из правил и группа из справочника сравниваются между собой
+    M339: ["js/core/planrules.js", "} else if (ga.own !== gb.own) {", "} else if (false) {"],
+    // Утверждение проверяет и сохраняет план по правилам по умолчанию, а не по тем, с которыми он собран
+    M340: ["js/modules/planner.js", "const ввод = черновик ? правилаЧерновика : (прежний?.rulesInputs ?? null);", "const ввод = null;"],
+    // Пресс «Недели А» может быть меньше пресса «Недели Б»
+    M341: ["js/core/plangen.js", "б.curl.a < б.curl.b || б.abs.a < б.abs.b", "б.curl.a < б.curl.b"],
+    // В правилах тяга сверху растёт на три повторения вместо двух
+    M343: ["js/core/plangen-text.js", "top2: b.top + 2,", "top2: b.top + 3,"],
+    // Без недели после болезни правило про пропуск внутри недели исчезает
+    M344: ["js/core/plangen-text.js", "'; пропуск внутри недели не переносится'", "''"],
+    // Экран составителя не передаёт правила плана на экран «План»
+    M345: ["js/modules/plangen.js", "putDraft(итог.text, JSON.parse(JSON.stringify(форма)));", "putDraft(итог.text);"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

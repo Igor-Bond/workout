@@ -27,6 +27,7 @@ import { shares } from './modules/shares.js';
 import { condition } from './modules/condition.js';
 import { monthScreen, monthPanel } from './modules/month.js';
 import { planner } from './modules/planner.js';
+import { plangenScreen } from './modules/plangen.js';
 import { athleteScreen } from './modules/athlete.js';
 import { inventoryScreen } from './modules/inventory.js';
 import { coach } from './modules/coach.js';
@@ -63,6 +64,7 @@ function screens() {
             interval: intervalScreen,
             history, calendar, stats, exercise, exercises, shares, report,
             planner,
+            plangen: plangenScreen,
             athlete: athleteScreen,
             inventory: inventoryScreen,
             coach,

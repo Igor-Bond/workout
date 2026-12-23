@@ -19,7 +19,7 @@ import { t, i18n } from '../core/i18n.js';
 import { estimate } from '../core/estimate.js';
 import { plausible } from '../core/plausible.js';
 import { plan as planCore } from '../core/plan.js';
-import { currentPlan, noteDecision, PLAN_KEY } from './planner.js';
+import { currentPlan, noteDecision, PLAN_KEY, вводПравил } from './planner.js';
 import { reserve } from '../core/reserve.js';
 import { haptics } from '../core/haptics.js';
 import { observations } from '../services/howgoing.js';
@@ -1249,7 +1249,7 @@ actions.on('accept-harder', async (el) => {
 
     const правленый = planCore.retune(план.text, имя, (r) => reserve.next(способ, r));
 
-    await dbService.setSetting(PLAN_KEY, { ...planCore.parse(правленый), text: правленый });
+    await dbService.setSetting(PLAN_KEY, { ...planCore.parse(правленый), text: правленый, ...вводПравил(план) });
 
     await noteDecision({
         kind: 'change',
@@ -1313,7 +1313,7 @@ actions.on('accept-target', async (el) => {
 
     const правленый = planCore.retune(план.text, имя, (r) => (r === было ? стало : r));
 
-    await dbService.setSetting(PLAN_KEY, { ...planCore.parse(правленый), text: правленый });
+    await dbService.setSetting(PLAN_KEY, { ...planCore.parse(правленый), text: правленый, ...вводПравил(план) });
 
     await noteDecision({
         kind: 'change',

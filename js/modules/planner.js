@@ -13,6 +13,8 @@ import { actions } from '../core/actions.js';
 import { dialog } from '../core/dialog.js';
 import { dbService } from '../services/db.js';
 import { plan as ядро } from '../core/plan.js';
+import { planrules } from '../core/planrules.js';
+import { OWNER_RULES, rulesFor } from '../core/planrules-data.js';
 import { haptics } from '../core/haptics.js';
 import { ai, DEFAULT_MODEL, KEY_SETTING, MODEL_SETTING } from '../services/ai.js';
 import { prompt } from '../core/prompt.js';
@@ -28,6 +30,17 @@ import { app } from '../app.js';
 
 /** Черновик живёт в модуле: экран перерисовывается, а вставленный текст должен уцелеть. */
 let черновик = null;
+
+/**
+ * Входные данные составителя, по которым собран черновик (Р-276).
+ *
+ * Правила проверки зависят от них: план с жёлтой с недели 4 нельзя сверять с
+ * календарём «с недели 3», это была бы ложная тревога на плане, который
+ * составитель только что выдал чистым. Приходят вместе с черновиком из
+ * «Составить план» и уезжают в сохранённый план. У плана от тренера и у
+ * вставленного руками их нет — тогда проверка идёт по правилам по умолчанию.
+ */
+let правилаЧерновика = null;
 
 /** Идёт ли заведение упражнений прямо сейчас: тренер отвечает не мгновенно. */
 let заводим = false;
@@ -111,7 +124,7 @@ export async function renameInPlan(from, to) {
     const правленый = ядро.rename(план.text, from, to);
     if (правленый === план.text) return false;
 
-    await dbService.setSetting(PLAN_KEY, { ...ядро.parse(правленый), text: правленый });
+    await dbService.setSetting(PLAN_KEY, { ...ядро.parse(правленый), text: правленый, ...вводПравил(план) });
 
     return true;
 }
@@ -135,9 +148,13 @@ export async function planCalls(name) {
  * странице, и класть ради этого запись в localStorage значило бы завести
  * мусор, который переживёт и перенос, и само приложение.
  */
-export function putDraft(text) {
+export function putDraft(text, rulesInputs = null) {
     черновик = String(text || '').trim() ? { text } : null;
+    правилаЧерновика = черновик ? rulesInputs : null;
 }
+
+/** Входные данные правил для записи в сохранённый план: только если они есть. */
+export const вводПравил = (план) => (план?.rulesInputs ? { rulesInputs: план.rulesInputs } : {});
 
 function строкаДня(день) {
     const занятие = день.session;
@@ -273,6 +290,40 @@ function журналБлок(записи) {
     `;
 }
 
+/**
+ * Замечания правил к разобранному плану, свёрнутые по неделям (Р-276).
+ *
+ * Группа мышц берётся из справочника приложения для упражнений, о которых
+ * слова владельца в правилах ничего не говорят. Пустой разбор и негодный
+ * план замечаний не дают: сначала план должен быть прочитан.
+ */
+function замечанияПлана(разобран, список, ввод = null) {
+    if (!разобран || !ядро.usable(разобран)) return { замечания: [], пропущено: [] };
+
+    const группа = (имя) => список.find((e) => ядро.same(e.name, имя))?.group || null;
+
+    // Входные данные пришли из хранилища и могли испортиться: битые — правила по умолчанию, а не падение экрана
+    let rules = OWNER_RULES;
+
+    if (ввод?.bases) {
+        try {
+            rules = rulesFor(ввод);
+        } catch (e) {
+            console.warn('[План] Входные данные правил не читаются, проверяю по правилам по умолчанию:', e);
+        }
+    }
+
+    const итог = planrules.review(разобран, { rules, groupOf: группа });
+
+    return { замечания: planrules.collapse(итог.findings), пропущено: planrules.collapse(итог.skipped) };
+}
+
+/** Сколько строк замечаний показывать сразу: длинный список читают до середины и бросают. */
+const ЗАМЕЧАНИЙ_НА_ЭКРАНЕ = 12;
+
+/** Сколько строк «не проверялось» показывать: это справка, а не главное. */
+const ПРОПУСКОВ_НА_ЭКРАНЕ = 4;
+
 export const planner = {
 
     title: 'План тренировок',
@@ -328,6 +379,7 @@ export const planner = {
         const найти = (имя) => список.find((e) => ядро.same(e.name, имя));
 
         const спорные = [];
+        const { замечания, пропущено } = замечанияПлана(разобран, список, черновик ? правилаЧерновика : сохранённый?.rulesInputs);
 
         /*
          * Упражнения плана, которых нет в справочнике (Р-68).
@@ -415,6 +467,53 @@ export const planner = {
                 <div class="card">
                     <div class="card-title">${t('Ближайшие две недели')}</div>
                     ${развёртка.map(строкаДня)}
+                </div>
+            ` : ''}
+
+            <!--
+                Проверка по правилам владельца (Р-276, §72): паузы, порядок,
+                ступень резинки и повторения на ней. Составляют план тренер,
+                языковая модель и сам человек, а ошибаются в одном и том же —
+                и узнавал он об этом в тот день, когда уже стоял с резинкой.
+                Теперь о нарушении говорит экран, пока план ещё не принят.
+            -->
+            ${разобран && ядро.usable(разобран) ? ui.html`
+                <div class="card">
+                    <div class="card-title">${t('Проверка по правилам')}</div>
+
+                    ${замечания.length ? ui.html`
+                        <p class="hint is-bad">
+                            ${t('Нарушений: {n}. Так, как записано, тренировка пойдёт не по вашим правилам.', { n: замечания.length })}
+                        </p>
+                        ${замечания.slice(0, ЗАМЕЧАНИЙ_НА_ЭКРАНЕ).map((с) => ui.html`
+                            <div class="plan-day"><span class="plan-day-body">${planrules.describe(с)}</span></div>
+                        `)}
+                        ${замечания.length > ЗАМЕЧАНИЙ_НА_ЭКРАНЕ ? ui.html`
+                            <p class="hint">${t('и ещё {n}', { n: замечания.length - ЗАМЕЧАНИЙ_НА_ЭКРАНЕ })}</p>
+                        ` : ''}
+                    ` : ui.html`
+                        <p class="hint is-accent">
+                            ${пропущено.length
+                                ? t('Нарушений нет в проверенных днях.')
+                                : t('Нарушений нет: паузы, порядок, ступень и повторения сходятся с правилами.')}
+                        </p>
+                    `}
+
+                    <!--
+                        Что проверка не оценивала. «Нарушений нет» без этой строки
+                        читалось бы как «всё сходится», а сошлось бы только то,
+                        что проверено: день из двух упражнений по пять подходов
+                        не тяжёлый и не лёгкий, и о его порядке правила молчат.
+                    -->
+                    ${пропущено.length ? ui.html`
+                        <p class="hint">${t('Не проверялось:')}</p>
+                        ${пропущено.slice(0, ПРОПУСКОВ_НА_ЭКРАНЕ).map((с) => ui.html`
+                            <div class="plan-day is-rest"><span class="plan-day-body">${planrules.describe(с)}</span></div>
+                        `)}
+                        ${пропущено.length > ПРОПУСКОВ_НА_ЭКРАНЕ ? ui.html`
+                            <p class="hint">${t('и ещё {n}', { n: пропущено.length - ПРОПУСКОВ_НА_ЭКРАНЕ })}</p>
+                        ` : ''}
+                    ` : ''}
                 </div>
             ` : ''}
 
@@ -556,6 +655,7 @@ export const planner = {
 
             ${журналБлок(журнал)}
 
+            <button class="btn btn-ghost" data-action="nav" data-screen="plangen">${t('Составить план по правилам')}</button>
             <button class="btn btn-ghost" data-action="nav" data-screen="report">${t('Сводка для тренера')}</button>
         `;
     },
@@ -590,6 +690,9 @@ actions.on('sheet-parse', async () => {
         });
     }
 
+    // Правки действующего плана остаются правилами того, по которым он собран
+    if (!черновик) правилаЧерновика = (await currentPlan())?.rulesInputs ?? null;
+
     черновик = { text: текст };
     await app.render();
 });
@@ -599,6 +702,9 @@ actions.onChange('sheet-file', async (el) => {
     if (!файл) return;
 
     const текст = await файл.text();
+
+    // Файл — другой план: правила составителя к нему не относятся
+    if (!черновик) правилаЧерновика = null;
 
     черновик = { text: текст };
     await app.render();
@@ -687,7 +793,35 @@ actions.on('sheet-apply', async () => {
         if (!ok) return;
     }
 
-    await dbService.setSetting(PLAN_KEY, { ...разобран, text: текст });
+    /*
+     * План с нарушениями правил утверждается только с согласия (Р-276).
+     *
+     * Не отказ: правила пишет сам человек, и план от тренера может нарочно
+     * идти иначе. Но «иначе» должно быть решением, а не незамеченным: окно
+     * называет, что именно не сходится; закрыть его (фон, Esc) — значит
+     * поправить, а согласие красным, как удаление: оно не должно жаться по привычке.
+     */
+    const ввод = черновик ? правилаЧерновика : (прежний?.rulesInputs ?? null);
+    const нарушения = замечанияПлана(разобран, await dbService.listExercises({ includeArchived: true }), ввод).замечания;
+
+    if (нарушения.length) {
+        const ok = await dialog.confirm({
+            title: t('План нарушает ваши правила'),
+            text: [
+                t('Нарушений: {n}.', { n: нарушения.length }),
+                ...нарушения.slice(0, 3).map((с) => planrules.describe(с)),
+                нарушения.length > 3 ? t('и ещё {n}', { n: нарушения.length - 3 }) : '',
+                t('Все они — на карточке «Проверка по правилам». Утвердить всё равно?')
+            ].filter(Boolean).join('\n'),
+            confirmText: t('Утвердить всё равно'),
+            cancelText: t('Поправлю'),
+            danger: true
+        });
+
+        if (!ok) return;
+    }
+
+    await dbService.setSetting(PLAN_KEY, { ...разобран, text: текст, ...(ввод ? { rulesInputs: ввод } : {}) });
 
     // План утверждён — восемь недель, за которые приложение теперь отвечает
     haptics.tap();
@@ -698,7 +832,7 @@ actions.on('sheet-apply', async () => {
     // им же правится человеком, и подмена в разборе была бы невидимой
     if (итог.замены.length) {
         const правленый = подставить(текст, итог.замены);
-        await dbService.setSetting(PLAN_KEY, { ...ядро.parse(правленый), text: правленый });
+        await dbService.setSetting(PLAN_KEY, { ...ядро.parse(правленый), text: правленый, ...(ввод ? { rulesInputs: ввод } : {}) });
     }
 
     /*
@@ -718,6 +852,7 @@ actions.on('sheet-apply', async () => {
     });
 
     черновик = null;
+    правилаЧерновика = null;
     await app.render();
 
     await dialog.alert({
@@ -753,6 +888,7 @@ actions.on('sheet-drop', async () => {
 
     await dbService.setSetting(PLAN_KEY, null);
     черновик = null;
+    правилаЧерновика = null;
     app.render();
 });
 
@@ -771,6 +907,7 @@ actions.on('sheet-next', async () => {
     if (!остаток) return;
 
     черновик = { text: остаток };
+    правилаЧерновика = null;
     await app.render();
 });
 /**

@@ -47,6 +47,7 @@ import { coach } from '../../js/modules/coach.js';
 import { exercise } from '../../js/modules/exercise.js';
 import { guide } from '../../js/modules/guide.js';
 import { planner, PLAN_KEY } from '../../js/modules/planner.js';
+import { plangenScreen } from '../../js/modules/plangen.js';
 import { program } from '../../js/modules/program.js';
 import { report } from '../../js/modules/report.js';
 import { shares } from '../../js/modules/shares.js';
@@ -467,6 +468,7 @@ describe(`Вёрстка на ширине ${ТЕЛЕФОН}`, () => {
         ['карточка упражнения', exercise],
         ['справка', guide],
         ['план', planner],
+        ['составить план', plangenScreen],
         ['программа', program],
         ['сводка тренеру', report],
         ['обмен списками', shares],
