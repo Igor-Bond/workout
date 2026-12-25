@@ -14,6 +14,7 @@ import { journal } from './core/journal.js';
 
 import { home } from './modules/home.js';
 import { templates } from './modules/templates.js';
+import { warmupsScreen } from './modules/warmups.js';
 import { plan } from './modules/plan.js';
 import { session } from './modules/session.js';
 import { intervalScreen } from './modules/interval.js';
@@ -61,6 +62,7 @@ function screens() {
     if (!SCREENS) {
         SCREENS = {
             home, templates, plan, session, summary,
+            warmups: warmupsScreen,
             interval: intervalScreen,
             history, calendar, stats, exercise, exercises, shares, report,
             planner,

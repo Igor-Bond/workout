@@ -863,7 +863,36 @@ const МУТАНТЫ = {
     // Без недели после болезни правило про пропуск внутри недели исчезает
     M344: ["js/core/plangen-text.js", "'; пропуск внутри недели не переносится'", "''"],
     // Экран составителя не передаёт правила плана на экран «План»
-    M345: ["js/modules/plangen.js", "putDraft(итог.text, JSON.parse(JSON.stringify(форма)));", "putDraft(итог.text);"]
+    M345: ["js/modules/plangen.js", "putDraft(итог.text, JSON.parse(JSON.stringify(форма)));", "putDraft(итог.text);"],
+    // ----- Наборы зарядки (Р-277) -----
+    // Из нескольких наборов без выбора основным объявляется первый, и утром запускается наугад
+    M346: ["js/core/warmup.js", "return sets.length === 1 ? sets[0] : null;", "return sets[0] ?? null;"],
+    // Выбранный набор остаётся основным, даже став вечерним шаблоном
+    M347: ["js/core/warmup.js", "const chosen = sets.find((tpl) => tpl.id === mainId);", "const chosen = templates.find((tpl) => tpl.id === mainId);"],
+    // Любой шаблон считается набором зарядки
+    M348: ["js/core/warmup.js", ".filter((tpl) => isBackground(tpl))", ".filter((tpl) => tpl)"],
+    // Состав вечернего шаблона мешает сохранить такую же зарядку набором
+    M349: ["js/core/warmup.js", "return warmup.sets(templates).some((tpl) => ключ(tpl.items) === want);", "return templates.some((tpl) => ключ(tpl.items) === want);"],
+    // Набор из последней зарядки теряет число подходов
+    M350: ["js/core/warmup.js", "plannedSets: own.length,", "plannedSets: 1,"],
+    // Дни считаются секундами, а не календарём: вечерняя зарядка накануне становится «сегодня»
+    M351: ["js/core/warmup.js", "Math.round((startOfDay(now) - startOfDay(last.finishedAt || last.startedAt)) / DAY)", "Math.floor((now - (last.finishedAt || last.startedAt)) / DAY)"],
+    // Каждый новый набор отнимает у прежнего звание основного
+    M352: ["js/modules/warmups.js", "if (!current) await dbService.setSetting(MAIN_KEY, template.id);", "await dbService.setSetting(MAIN_KEY, template.id);"],
+    // Новый набор сам себя считает основным, и выбор не записывается
+    M353: ["js/modules/warmups.js", ".filter((tpl) => tpl.id !== template.id)", ""],
+    // Главная игнорирует наборы и строит плашки по истории
+    M354: ["js/modules/home.js", "${зарядки?.sets.length ? зарядкаПлашка(зарядки) : ежедневное.map", "${false ? зарядкаПлашка(зарядки) : ежедневное.map"],
+    // Плашка зарядки зелёная при любой давности
+    M355: ["js/modules/home.js", "const сделана = дней === 0;", "const сделана = дней !== null;"],
+    // Плашка основного набора запускает прошлую тренировку по id шаблона
+    M356: ["js/modules/home.js", "data-action=\"home-template\" data-id=\"${main.id}\"", "data-action=\"home-like\" data-id=\"${main.id}\""],
+    // Выбранный на телефоне основной набор не доезжает до компьютера
+    M357: ["js/core/merge.js", "'warmupMain',", "'warmupMainX',"],
+    // Сохранить последнюю зарядку предлагается и когда такой набор уже есть
+    M358: ["js/modules/warmups.js", "if (!items.length || warmup.hasComposition(templates, items)) return null;", "if (!items.length) return null;"],
+    // «Сделать основным» ничего не выбирает
+    M359: ["js/modules/warmups.js", "await dbService.setSetting(MAIN_KEY, el.dataset.id);", "await dbService.setSetting(MAIN_KEY, null);"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

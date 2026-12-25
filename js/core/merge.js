@@ -54,6 +54,9 @@ export const CLOCK_SLACK = 10 * 60 * 1000;
 export const SYNCED_SETTINGS = [
     'plan', 'athlete', 'planJournal', 'stepsGoal', 'goals', 'inventory', 'hintsHidden',
 
+    // Основной набор зарядки: выбранное на телефоне видит и компьютер (Р-277)
+    'warmupMain',
+
     // Привезённое с часов: забирает телефон, видит и компьютер (Р-193)
     'icuWellness', 'icuActivities'
 ];

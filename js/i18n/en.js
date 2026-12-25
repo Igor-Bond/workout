@@ -2092,5 +2092,19 @@ export const EN = {
     'Неделя {n}: приложение отнесло её к другому этапу, не к этапу {k}': 'Week {n}: the app put it into a different stage, not stage {k}',
     'Нарушений нет в проверенных днях.': 'No violations in the days that were checked.',
     'Не проверялось:': 'Not checked:',
-    'Первая неделя записана готовым текстом: числа на связке на неё не влияют.': 'The first week is written as ready text: the numbers on the bundle do not affect it.'
+    'Первая неделя записана готовым текстом: числа на связке на неё не влияют.': 'The first week is written as ready text: the numbers on the bundle do not affect it.',
+
+    // ===== НАБОРЫ ЗАРЯДКИ (§73, Р-277) =====
+    'Зарядки': 'Morning routines',
+    'Наборы утренней зарядки: основной запускается плашкой «Зарядка» на главной': 'Sets for your morning routine: the main one starts from the “Morning routine” tile on the home screen',
+    'Наборов зарядки пока нет. Сохраните последнюю зарядку одним нажатием или создайте набор.': 'No morning routine sets yet. Save your last routine with one tap or create a set.',
+    'Основной': 'Main',
+    'Сделать основным': 'Make main',
+    'Сохранить последнюю зарядку как набор': 'Save the last routine as a set',
+    '+ Создать набор': '+ Create a set',
+    'Новый набор зарядки': 'New morning routine set',
+    'С гирей': 'With a kettlebell',
+    'Обычная': 'Usual',
+    'Выбрать зарядку': 'Choose a routine',
+    'Наборы зарядки': 'Routine sets'
 };

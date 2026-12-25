@@ -39,6 +39,7 @@ await import('./suites/report.test.js');
 await import('./suites/plan.test.js');
 await import('./suites/planrules.test.js');
 await import('./suites/plangen.test.js');
+await import('./suites/warmups.test.js');
 await import('./suites/scale.test.js');
 await import('./suites/hold.test.js');
 await import('./suites/athlete.test.js');

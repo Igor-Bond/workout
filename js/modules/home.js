@@ -30,6 +30,7 @@ import { engine } from '../core/engine.js';
 import { duration } from '../core/duration.js';
 import { config } from '../config.js';
 import { rhythm, isBackground } from '../core/rhythm.js';
+import { warmup, MAIN_KEY as WARMUP_KEY } from '../core/warmup.js';
 import { intake } from '../core/intake.js';
 import { stats } from '../core/stats.js';
 import { estimate } from '../core/estimate.js';
@@ -495,6 +496,42 @@ function планОбъём(день) {
 }
 
 /**
+ * Плашка зарядки при наличии наборов (§73, Р-277).
+ *
+ * Запускает основной набор. Основного нет, а наборов несколько, — зовёт
+ * выбрать: запускать утром наугад не тот состав хуже, чем нажать лишний раз
+ * один раз. Цвет — тот же ответ, что у прежних плашек: «сегодня уже» отмечает
+ * любая зарядка, не только набора: сделанная иначе не отменяется тем, что
+ * сегодня запущен другой.
+ */
+function зарядкаПлашка({ main, дней }) {
+    const сделана = дней === 0;
+    const подпись = сделана ? t('сегодня') : дней === null ? t('ещё не было') : t('{n} дн', { n: дней });
+    const цвет = сделана ? 'is-done' : 'is-todo';
+
+    return main
+        ? ui.html`
+            <button class="chip is-full ${цвет}" data-action="home-template" data-id="${main.id}">
+                ${main.name}
+                <span class="chip-count">${подпись}</span>
+            </button>
+        `
+        : ui.html`
+            <button class="chip is-full ${цвет}" data-action="nav" data-screen="warmups">
+                ${t('Выбрать зарядку')}
+                <span class="chip-count">${подпись}</span>
+            </button>
+        `;
+}
+
+/** Что нужно плашке зарядки: наборы, основной и сколько дней назад была последняя. */
+function зарядкиДляГлавной(templates, основнойId, workouts) {
+    const sets = warmup.sets(templates);
+
+    return { sets, main: warmup.main(templates, основнойId), дней: warmup.daysSince(workouts) };
+}
+
+/**
  * Способы начать: очередь, забытое, шаблоны, тренировка с нуля.
  *
  * Лестница от частого к редкому. Первый из очереди стоит карточкой, но
@@ -502,7 +539,7 @@ function планОбъём(день) {
  * кнопке внизу, которая завершает перебор. На карточке крупно — упражнения:
  * по ним узнают тренировку, а тип и дни это лишь уточняют.
  */
-function startBlock(last, templates, suggestion, names, due, frequent, очередь, записи, ежедневное, поПлану, план, новые = [], длительность = '', предметы = null) {
+function startBlock(last, templates, suggestion, names, due, frequent, очередь, записи, ежедневное, поПлану, план, новые = [], длительность = '', предметы = null, зарядки = null) {
 
     // Ступени дня считаются один раз: из них и подпись «выше», и «не хватает» (Р-268)
     const ступени = ступениДня(поПлану, предметы);
@@ -875,7 +912,7 @@ function startBlock(last, templates, suggestion, names, due, frequent, очер�
                 остального, но выбора он не требует, и потому не спорит за
                 место с тем, что требует (§29.1)
             -->
-            ${ежедневное.length ? ui.html`
+            ${ежедневное.length || зарядки?.sets.length ? ui.html`
                 <div class="sub-title">${t('Чаще всего')}</div>
                 <!--
                     Цветом здесь отвечают на единственный вопрос к
@@ -883,9 +920,13 @@ function startBlock(last, templates, suggestion, names, due, frequent, очер�
                     сделано, тёплая — нет. Приглушённо: это отметка о
                     состоянии, а не призыв, и спорить с кнопкой внизу ей
                     незачем (§29.1)
+
+                    Есть наборы зарядки (§73) — плашка одна: основной набор. Две
+                    плашки по составам из истории оставляли утром выбор, а
+                    выбор у ежедневного — лишнее нажатие
                 -->
                 <div class="chips">
-                    ${ежедневное.map((f) => ui.html`
+                    ${зарядки?.sets.length ? зарядкаПлашка(зарядки) : ежедневное.map((f) => ui.html`
                         <button class="chip is-full ${f.daysSince === 0 ? 'is-done' : 'is-todo'}"
                                 data-action="home-like" data-id="${f.workoutId}">
                             ${compositionName(f, names, templates)}
@@ -895,6 +936,7 @@ function startBlock(last, templates, suggestion, names, due, frequent, очер�
                         </button>
                     `)}
                 </div>
+                <button class="link-btn" data-action="nav" data-screen="warmups">${t('Наборы зарядки')}</button>
             ` : ''}
 
             ${forgotten.length ? ui.html`
@@ -1212,7 +1254,7 @@ export const home = {
     nav: 'workout',
 
     async render() {
-        const [active, сводки, templates, exercises, body, подходы, объявленный, профиль, шаги, еда, предметы] = await Promise.all([
+        const [active, сводки, templates, exercises, body, подходы, объявленный, профиль, шаги, еда, предметы, основнойId] = await Promise.all([
             activeBlock(),
             dbService.listWorkoutSummaries(),
             dbService.listTemplates(),
@@ -1223,7 +1265,8 @@ export const home = {
             currentAthlete(),
             шагиБлок(),
             dbService.listIntake(),
-            currentInventory()
+            currentInventory(),
+            dbService.getSetting(WARMUP_KEY, null)
         ]);
 
         // Тоннаж — вся нагрузка, вместе с собственным весом (Р-52). Считается
@@ -1383,7 +1426,8 @@ export const home = {
                 объявленный,
                 новыеВДне,
                 поПлану ? длительностьДня(поПлану, exercises, workouts) : '',
-                предметы
+                предметы,
+                зарядкиДляГлавной(templates, основнойId, workouts)
             )}
 
             <!--

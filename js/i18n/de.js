@@ -2090,5 +2090,19 @@ export const DE = {
     'Неделя {n}: приложение отнесло её к другому этапу, не к этапу {k}': 'Woche {n}: die App hat sie einer anderen Phase zugeordnet, nicht Phase {k}',
     'Нарушений нет в проверенных днях.': 'Keine Verstöße in den geprüften Tagen.',
     'Не проверялось:': 'Nicht geprüft:',
-    'Первая неделя записана готовым текстом: числа на связке на неё не влияют.': 'Die erste Woche steht als fertiger Text: die Zahlen am Bündel wirken sich nicht auf sie aus.'
+    'Первая неделя записана готовым текстом: числа на связке на неё не влияют.': 'Die erste Woche steht als fertiger Text: die Zahlen am Bündel wirken sich nicht auf sie aus.',
+
+    // ===== НАБОРЫ ЗАРЯДКИ (§73, Р-277) =====
+    'Зарядки': 'Morgengymnastik',
+    'Наборы утренней зарядки: основной запускается плашкой «Зарядка» на главной': 'Sets für deine Morgengymnastik: das Hauptset startet über die Kachel „Morgengymnastik“ auf dem Startbildschirm',
+    'Наборов зарядки пока нет. Сохраните последнюю зарядку одним нажатием или создайте набор.': 'Noch keine Sets für die Morgengymnastik. Speichere die letzte Morgengymnastik mit einem Tipp oder erstelle ein Set.',
+    'Основной': 'Hauptset',
+    'Сделать основным': 'Zum Hauptset machen',
+    'Сохранить последнюю зарядку как набор': 'Letzte Morgengymnastik als Set speichern',
+    '+ Создать набор': '+ Set erstellen',
+    'Новый набор зарядки': 'Neues Set für die Morgengymnastik',
+    'С гирей': 'Mit Kettlebell',
+    'Обычная': 'Übliche',
+    'Выбрать зарядку': 'Morgengymnastik wählen',
+    'Наборы зарядки': 'Sets für die Morgengymnastik'
 };

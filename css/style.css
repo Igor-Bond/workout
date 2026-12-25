@@ -4229,3 +4229,18 @@ button.ex-name:active { color: var(--accent); }
     padding: 8px 12px;
     font-size: 0.75rem;
 }
+
+/* Метка основного набора зарядки (Р-277) */
+.wm-badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 1px 9px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent);
+    border: 1px solid var(--accent-dim);
+    border-radius: 20px;
+    vertical-align: middle;
+}

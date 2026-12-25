@@ -44,6 +44,7 @@ import { program } from '../../js/modules/program.js';
 import { watch } from '../../js/modules/watch.js';
 import { planner } from '../../js/modules/planner.js';
 import { plangenScreen } from '../../js/modules/plangen.js';
+import { warmupsScreen } from '../../js/modules/warmups.js';
 import { athleteScreen } from '../../js/modules/athlete.js';
 import { inventoryScreen } from '../../js/modules/inventory.js';
 import { monthScreen } from '../../js/modules/month.js';
@@ -67,6 +68,7 @@ const SCREENS = [
     ['Часы', watch],
     ['План тренировок', planner],
     ['Составить план', plangenScreen],
+    ['Зарядки', warmupsScreen],
     ['О себе', athleteScreen],
     ['Инвентарь', inventoryScreen],
     ['Месяц', monthScreen],
