@@ -950,7 +950,11 @@ const МУТАНТЫ = {
     // «чемодан» стал упражнением на вес
     M386: ["js/services/migrations.js", "{ name: 'Чемодан с гирей', kind: 'time', group: 'Пресс' }", "{ name: 'Чемодан с гирей', kind: 'weight', group: 'Пресс' }"],
     // пуловер на немецком не переведён
-    M387: ["js/i18n/exercises.js", "'Пуловер с гирей стоя': 'Pullover mit Kettlebell im Stand'", "'Пуловер с гирей стоя': 'Пуловер с гирей стоя'"]
+    M387: ["js/i18n/exercises.js", "'Пуловер с гирей стоя': 'Pullover mit Kettlebell im Stand'", "'Пуловер с гирей стоя': 'Пуловер с гирей стоя'"],
+    // совет про махи: прежний совет «пропустить первую неделю» вернулся на экран
+    M388: ["js/modules/warmups.js", "Махи с первого дня, но в первую неделю без рывка и не выше груди: гиря идёт от таза, а не от рук.", "Махи в первую неделю лучше пропустить и освоить по видео: так советует врач."],
+    // английский перевод совета остался прежним
+    M389: ["js/i18n/en.js", "Swings from the first day, but in the first week with no jerk and no higher than the chest: the bell moves from the hips, not the arms.", "In the first week it is better to skip the swings and learn the technique from a video: that is the doctor’s advice."]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);
