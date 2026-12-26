@@ -2106,10 +2106,16 @@ export const DE = {
     'Выбрать зарядку': 'Morgengymnastik wählen',
     'Наборы зарядки': 'Sets für die Morgengymnastik',
 
-    // ===== ЗАРЯДКА С ГИРЕЙ (Р-278) =====
+    // ===== ЗАРЯДКА С ГИРЕЙ (Р-278, Р-279) =====
     'Готовая зарядка с гирей': 'Fertige Morgengymnastik mit Kettlebell',
-    'Ваши четыре обычных упражнения, затем мостик с гирей 2 × 10, становая тяга 2 × 6, гоблет-приседания 1 × 6, сгибание рук с гирей 1 × 8 и «чемодан» 2 × 20 с (по руке). Около 15 минут, объём один и тот же каждый день.': 'Deine vier üblichen Übungen, dann Hüftheben mit Kettlebell 2 × 10, Kreuzheben mit Kettlebell 2 × 6, Goblet-Squats 1 × 6, Kettlebell-Curl 1 × 8 und Koffertragen 2 × 20 s (je Hand). Etwa 15 Minuten, jeden Tag derselbe Umfang.',
+    'Два круга, пауза 20 с между упражнениями и минута между кругами: гоблет-приседания 12, тяга гири в наклоне 8 на руку, жим гири стоя двумя руками 8, становая тяга 10, подъём коленей с гирей 8 на ногу и «чемодан» 2 × 20 с. Около 14 минут с разминкой, каждый день одно и то же. Отжиманий, сгибания рук и пресса здесь нет: они остаются в вечерних днях.': 'Zwei Runden, 20 s zwischen den Übungen und eine Minute zwischen den Runden: Goblet-Squats 12, Kettlebell-Rudern 8 pro Arm, Kettlebell-Schulterdrücken mit beiden Händen 8, Kreuzheben mit Kettlebell 10, Knieheben mit Kettlebell 8 pro Bein und Koffertragen 2 × 20 s. Etwa 14 Minuten mit Aufwärmen, jeden Tag dasselbe. Liegestütze, Curls und Bauch sind hier nicht dabei: sie bleiben an den Abendtagen.',
+    'Разминка стоя, около минуты, без записи: поклоны тазом назад 8, круги плечами 8, сжатия кулаков 10. Боль в локте, колене или пояснице выше 3 из 10 — это упражнение в этот день пропускается.': 'Aufwärmen im Stehen, etwa eine Minute, ohne Eintrag: Hüftbeugen 8, Schulterkreise 8, Fäuste ballen 10. Schmerz im Ellbogen, Knie oder unteren Rücken über 3 von 10 — diese Übung entfällt an diesem Tag.',
     'Добавить «С гирей» и сделать основным': '„Mit Kettlebell“ hinzufügen und zum Hauptset machen',
+    'Заменить состав «С гирей» на новый': 'Inhalt von „Mit Kettlebell“ durch den neuen ersetzen',
+    'Набор собран по первой версии: четыре обычных упражнения и блок с гирей после них. Теперь это замена, а не добавка: отжимания, сгибание и пресс уходят, остаётся гиря. Состав набора заменится, название и «основной» останутся.': 'Dieses Set stammt aus der ersten Version: vier gewöhnliche Übungen und danach ein Kettlebell-Block. Jetzt ist es ein Ersatz, keine Ergänzung: Liegestütze, Curls und Bauch entfallen, die Kettlebell bleibt. Der Inhalt wird ersetzt; Name und „Haupt“ bleiben.',
+    'Заменить состав и сделать основным': 'Inhalt ersetzen und zum Hauptset machen',
     'Чемодан с гирей': 'Koffertragen mit Kettlebell',
-    'Стоять ровно, гиря в одной руке вдоль тела, плечи не перекашивать. Один подход — одна рука, потом другая.': 'Aufrecht stehen, die Kettlebell in einer Hand am Körper, Schultern gerade. Ein Satz ist eine Hand, dann die andere.'
+    'Подъём коленей с гирей': 'Knieheben mit Kettlebell',
+    'Гиря двумя руками у груди. Колено поднимать медленно, на выдохе, наверху пауза 1 секунда, рёбра вниз, не отклоняться назад. Один подход — обе ноги по очереди.': 'Kettlebell mit beiden Händen vor der Brust. Das Knie langsam beim Ausatmen heben, oben 1 Sekunde halten, Rippen nach unten, nicht zurücklehnen. Ein Satz — beide Beine nacheinander.',
+    'Стоять ровно, гиря в одной руке вдоль тела, плечи не перекашивать. Один подход — одна рука: в первом круге одна, во втором другая.': 'Aufrecht stehen, die Kettlebell in einer Hand am Körper, Schultern gerade. Ein Satz ist ein Arm: in der ersten Runde der eine, in der zweiten der andere.',
 };

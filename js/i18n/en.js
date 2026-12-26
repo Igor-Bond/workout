@@ -2108,10 +2108,16 @@ export const EN = {
     'Выбрать зарядку': 'Choose a routine',
     'Наборы зарядки': 'Routine sets',
 
-    // ===== ЗАРЯДКА С ГИРЕЙ (Р-278) =====
+    // ===== ЗАРЯДКА С ГИРЕЙ (Р-278, Р-279) =====
     'Готовая зарядка с гирей': 'Ready-made routine with a kettlebell',
-    'Ваши четыре обычных упражнения, затем мостик с гирей 2 × 10, становая тяга 2 × 6, гоблет-приседания 1 × 6, сгибание рук с гирей 1 × 8 и «чемодан» 2 × 20 с (по руке). Около 15 минут, объём один и тот же каждый день.': 'Your four usual exercises, then a kettlebell glute bridge 2 × 10, kettlebell deadlift 2 × 6, goblet squats 1 × 6, kettlebell curl 1 × 8 and a “suitcase” hold 2 × 20 s (one hand each). About 15 minutes, the same volume every day.',
+    'Два круга, пауза 20 с между упражнениями и минута между кругами: гоблет-приседания 12, тяга гири в наклоне 8 на руку, жим гири стоя двумя руками 8, становая тяга 10, подъём коленей с гирей 8 на ногу и «чемодан» 2 × 20 с. Около 14 минут с разминкой, каждый день одно и то же. Отжиманий, сгибания рук и пресса здесь нет: они остаются в вечерних днях.': 'Two rounds, 20 s between exercises and a minute between rounds: goblet squats 12, kettlebell bent-over row 8 per arm, standing kettlebell press with both hands 8, kettlebell deadlift 10, kettlebell knee raises 8 per leg and a suitcase hold 2 × 20 s. About 14 minutes with the warm-up, the same every day. No push-ups, curls or abs here: they stay in the evening days.',
+    'Разминка стоя, около минуты, без записи: поклоны тазом назад 8, круги плечами 8, сжатия кулаков 10. Боль в локте, колене или пояснице выше 3 из 10 — это упражнение в этот день пропускается.': 'Standing warm-up, about a minute, not logged: hip hinges 8, shoulder circles 8, fist squeezes 10. Pain in the elbow, knee or lower back above 3 out of 10 — skip that exercise for the day.',
     'Добавить «С гирей» и сделать основным': 'Add “With a kettlebell” and make it the main one',
+    'Заменить состав «С гирей» на новый': 'Replace the “With a kettlebell” contents with the new ones',
+    'Набор собран по первой версии: четыре обычных упражнения и блок с гирей после них. Теперь это замена, а не добавка: отжимания, сгибание и пресс уходят, остаётся гиря. Состав набора заменится, название и «основной» останутся.': 'This set was built from the first version: four regular exercises with a kettlebell block after them. Now it is a replacement, not an addition: push-ups, curls and abs go, the kettlebell stays. The contents are replaced; the name and “main” stay.',
+    'Заменить состав и сделать основным': 'Replace the contents and make it the main one',
     'Чемодан с гирей': 'Suitcase hold with a kettlebell',
-    'Стоять ровно, гиря в одной руке вдоль тела, плечи не перекашивать. Один подход — одна рука, потом другая.': 'Stand tall, the kettlebell in one hand at your side, shoulders level. One set is one hand, then the other.'
+    'Подъём коленей с гирей': 'Kettlebell knee raise',
+    'Гиря двумя руками у груди. Колено поднимать медленно, на выдохе, наверху пауза 1 секунда, рёбра вниз, не отклоняться назад. Один подход — обе ноги по очереди.': 'Kettlebell in both hands at the chest. Raise the knee slowly on the exhale, hold 1 second at the top, ribs down, do not lean back. One set — both legs in turn.',
+    'Стоять ровно, гиря в одной руке вдоль тела, плечи не перекашивать. Один подход — одна рука: в первом круге одна, во втором другая.': 'Stand tall, the kettlebell in one hand at your side, shoulders level. One set is one arm: one in the first round, the other in the second.',
 };

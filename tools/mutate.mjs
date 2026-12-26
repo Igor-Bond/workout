@@ -894,22 +894,47 @@ const МУТАНТЫ = {
     // «Сделать основным» ничего не выбирает
     M359: ["js/modules/warmups.js", "await dbService.setSetting(MAIN_KEY, el.dataset.id);", "await dbService.setSetting(MAIN_KEY, null);"],
 
-    // ----- Зарядка «С гирей» (Р-278) -----
-    M360: ["js/core/warmup.js", "group: 'Спина', sets: 2, reps: 6 }", "group: 'Спина', sets: 1, reps: 6 }"],
+    // ----- Зарядка «С гирей» (Р-278, Р-279): мутанты Р-278 заменены, их места исчезли -----
+    // становая 10 → 6
+    M360: ["js/core/warmup.js", "group: 'Спина', sets: 2, reps: 10 }", "group: 'Спина', sets: 2, reps: 6 }"],
+    // вес гири не пишется
     M361: ["js/core/warmup.js", "weight: e.kind === 'time' ? 0 : KETTLEBELL.weight", "weight: 0"],
-    M362: ["js/core/warmup.js", "duration: 20,", "duration: 30,"],
-    M363: ["js/core/warmup.js", "targetReps: своё?.targetReps ?? e.reps,", "targetReps: e.reps,"],
-    M364: ["js/core/warmup.js", "plannedSets: своё?.plannedSets || 1,", "plannedSets: 1,"],
-    M365: ["js/core/warmup.js", "return warmup.sets(templates).some((tpl) => searchKey(tpl.name) === want);", "return warmup.sets(templates).some((tpl) => tpl.name === KETTLEBELL.name);"],
-    M366: ["js/modules/warmups.js", "if (warmup.hasKettlebell(templates)) return;", ""],
-    M367: ["js/modules/warmups.js", "items });\n\n    await dbService.setSetting(MAIN_KEY, template.id);", "items });\n\n    if (!mainId) await dbService.setSetting(MAIN_KEY, template.id);"],
-    M368: ["js/modules/warmups.js", "kind: spec.kind,", "kind: 'weight',"],
-    M369: ["js/modules/warmups.js", "items = last ? warmup.itemsFromSets(await dbService.listSets(last.id)) : [];", "items = [];"],
-    M370: ["js/modules/warmups.js", "${warmup.hasKettlebell(templates) ? '' : ui.html`", "${false ? '' : ui.html`"],
-    M371: ["js/modules/warmups.js", "howTo: spec.howTo ? t(spec.howTo) : ''", "howTo: ''"],
-    M372: ["js/modules/warmups.js", "targetDuration: spec.targetDuration,", "targetDuration: null,"],
-    M373: ["js/core/warmup.js", "{ name: 'Отжимания', kind: 'reps', group: 'Грудь', reps: 65 }", "{ name: 'Отжимания', kind: 'reps', group: 'Грудь', reps: 60 }"],
-    M374: ["js/core/warmup.js", "weight: своё?.weight || 0", "weight: 0"]
+    // «чемодан» 20 с → 30
+    M362: ["js/core/warmup.js", "            duration: 20,", "            duration: 30,"],
+    // пауза между упражнениями пропала
+    M363: ["js/core/warmup.js", "    rest: 20,", "    rest: 0,"],
+    // пауза между кругами не минута
+    M364: ["js/core/warmup.js", "    roundRest: 60,", "    roundRest: 90,"],
+    // не по кругу, а по одному
+    M365: ["js/core/warmup.js", "    sequence: 'circuit',", "    sequence: 'linear',"],
+    // гоблет 12 → 8
+    M366: ["js/core/warmup.js", "{ name: 'Гоблет-приседания', kind: 'weight', group: 'Ноги', sets: 2, reps: 12 }", "{ name: 'Гоблет-приседания', kind: 'weight', group: 'Ноги', sets: 2, reps: 8 }"],
+    // две тяги в наклон идут подряд
+    M367: ["js/core/warmup.js", "        { name: 'Жим гири стоя', kind: 'weight', group: 'Плечи', sets: 2, reps: 8 },\n        { name: 'Становая тяга с гирей', kind: 'weight', group: 'Спина', sets: 2, reps: 10 },", "        { name: 'Становая тяга с гирей', kind: 'weight', group: 'Спина', sets: 2, reps: 10 },\n        { name: 'Жим гири стоя', kind: 'weight', group: 'Плечи', sets: 2, reps: 8 },"],
+    // набор на языке приложения не узнаётся
+    M368: ["js/core/warmup.js", ".some((tpl) => want.includes(searchKey(tpl.name)));", ".some((tpl) => searchKey(tpl.name) === searchKey(KETTLEBELL.name));"],
+    // первая версия узнаётся наоборот
+    M369: ["js/core/warmup.js", ".sort().join('|') === first) || null;", ".sort().join('|') !== first) || null;"],
+    // секунды «чемодана» пропали
+    M370: ["js/core/warmup.js", "targetDuration: e.kind === 'time' ? e.duration : null,", "targetDuration: null,"],
+    // второе нажатие плодит набор
+    M371: ["js/modules/warmups.js", "if (warmup.hasKettlebell(templates, [t(KETTLEBELL.name)])) return;\n", ""],
+    // собранный набор без пауз и круга
+    M372: ["js/modules/warmups.js", "type: t(BACKGROUND), items, ...KETTLEBELL_PAUSES });", "type: t(BACKGROUND), items });"],
+    // замена не ставит паузы и круг
+    M373: ["js/modules/warmups.js", "type: first.type, items, ...KETTLEBELL_PAUSES });", "type: first.type, items });"],
+    // после замены набор не основной
+    M374: ["js/modules/warmups.js", "    await dbService.setSetting(MAIN_KEY, first.id);", ""],
+    // подсказка «как держать» теряется
+    M375: ["js/modules/warmups.js", "howTo: spec.howTo ? t(spec.howTo) : ''", "howTo: ''"],
+    // замену первой версии не предлагают
+    M376: ["js/modules/warmups.js", "${firstVersion ? ui.html`", "${false ? ui.html`"],
+    // правленный руками набор переписывается
+    M377: ["js/modules/warmups.js", "    const first = findFirstVersion(templates, exercises);\n\n    if (!first) return;", "    const first = findFirstVersion(templates, exercises) || templates.find((x) => x.name === 'С гирей');\n\n    if (!first) return;"],
+    // время в предложении неверное
+    M378: ["js/modules/warmups.js", "Около 14 минут с разминкой", "Около 11 минут с разминкой"],
+    // первая версия на чужом языке не узнаётся
+    M379: ["js/modules/warmups.js", "for (const имя of [ru, t(ru), localizeExercise({ name: ru }, i18n.lang).name]) карта.set(searchKey(имя), searchKey(ru));", "for (const имя of [ru]) карта.set(searchKey(имя), searchKey(ru));"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);
