@@ -892,7 +892,24 @@ const МУТАНТЫ = {
     // Сохранить последнюю зарядку предлагается и когда такой набор уже есть
     M358: ["js/modules/warmups.js", "if (!items.length || warmup.hasComposition(templates, items)) return null;", "if (!items.length) return null;"],
     // «Сделать основным» ничего не выбирает
-    M359: ["js/modules/warmups.js", "await dbService.setSetting(MAIN_KEY, el.dataset.id);", "await dbService.setSetting(MAIN_KEY, null);"]
+    M359: ["js/modules/warmups.js", "await dbService.setSetting(MAIN_KEY, el.dataset.id);", "await dbService.setSetting(MAIN_KEY, null);"],
+
+    // ----- Зарядка «С гирей» (Р-278) -----
+    M360: ["js/core/warmup.js", "group: 'Спина', sets: 2, reps: 6 }", "group: 'Спина', sets: 1, reps: 6 }"],
+    M361: ["js/core/warmup.js", "weight: e.kind === 'time' ? 0 : KETTLEBELL.weight", "weight: 0"],
+    M362: ["js/core/warmup.js", "duration: 20,", "duration: 30,"],
+    M363: ["js/core/warmup.js", "targetReps: своё?.targetReps ?? e.reps,", "targetReps: e.reps,"],
+    M364: ["js/core/warmup.js", "plannedSets: своё?.plannedSets || 1,", "plannedSets: 1,"],
+    M365: ["js/core/warmup.js", "return warmup.sets(templates).some((tpl) => searchKey(tpl.name) === want);", "return warmup.sets(templates).some((tpl) => tpl.name === KETTLEBELL.name);"],
+    M366: ["js/modules/warmups.js", "if (warmup.hasKettlebell(templates)) return;", ""],
+    M367: ["js/modules/warmups.js", "items });\n\n    await dbService.setSetting(MAIN_KEY, template.id);", "items });\n\n    if (!mainId) await dbService.setSetting(MAIN_KEY, template.id);"],
+    M368: ["js/modules/warmups.js", "kind: spec.kind,", "kind: 'weight',"],
+    M369: ["js/modules/warmups.js", "items = last ? warmup.itemsFromSets(await dbService.listSets(last.id)) : [];", "items = [];"],
+    M370: ["js/modules/warmups.js", "${warmup.hasKettlebell(templates) ? '' : ui.html`", "${false ? '' : ui.html`"],
+    M371: ["js/modules/warmups.js", "howTo: spec.howTo ? t(spec.howTo) : ''", "howTo: ''"],
+    M372: ["js/modules/warmups.js", "targetDuration: spec.targetDuration,", "targetDuration: null,"],
+    M373: ["js/core/warmup.js", "{ name: 'Отжимания', kind: 'reps', group: 'Грудь', reps: 65 }", "{ name: 'Отжимания', kind: 'reps', group: 'Грудь', reps: 60 }"],
+    M374: ["js/core/warmup.js", "weight: своё?.weight || 0", "weight: 0"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);

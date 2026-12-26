@@ -2106,5 +2106,12 @@ export const EN = {
     'С гирей': 'With a kettlebell',
     'Обычная': 'Usual',
     'Выбрать зарядку': 'Choose a routine',
-    'Наборы зарядки': 'Routine sets'
+    'Наборы зарядки': 'Routine sets',
+
+    // ===== ЗАРЯДКА С ГИРЕЙ (Р-278) =====
+    'Готовая зарядка с гирей': 'Ready-made routine with a kettlebell',
+    'Ваши четыре обычных упражнения, затем мостик с гирей 2 × 10, становая тяга 2 × 6, гоблет-приседания 1 × 6, сгибание рук с гирей 1 × 8 и «чемодан» 2 × 20 с (по руке). Около 15 минут, объём один и тот же каждый день.': 'Your four usual exercises, then a kettlebell glute bridge 2 × 10, kettlebell deadlift 2 × 6, goblet squats 1 × 6, kettlebell curl 1 × 8 and a “suitcase” hold 2 × 20 s (one hand each). About 15 minutes, the same volume every day.',
+    'Добавить «С гирей» и сделать основным': 'Add “With a kettlebell” and make it the main one',
+    'Чемодан с гирей': 'Suitcase hold with a kettlebell',
+    'Стоять ровно, гиря в одной руке вдоль тела, плечи не перекашивать. Один подход — одна рука, потом другая.': 'Stand tall, the kettlebell in one hand at your side, shoulders level. One set is one hand, then the other.'
 };

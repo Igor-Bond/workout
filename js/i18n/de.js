@@ -2104,5 +2104,12 @@ export const DE = {
     'С гирей': 'Mit Kettlebell',
     'Обычная': 'Übliche',
     'Выбрать зарядку': 'Morgengymnastik wählen',
-    'Наборы зарядки': 'Sets für die Morgengymnastik'
+    'Наборы зарядки': 'Sets für die Morgengymnastik',
+
+    // ===== ЗАРЯДКА С ГИРЕЙ (Р-278) =====
+    'Готовая зарядка с гирей': 'Fertige Morgengymnastik mit Kettlebell',
+    'Ваши четыре обычных упражнения, затем мостик с гирей 2 × 10, становая тяга 2 × 6, гоблет-приседания 1 × 6, сгибание рук с гирей 1 × 8 и «чемодан» 2 × 20 с (по руке). Около 15 минут, объём один и тот же каждый день.': 'Deine vier üblichen Übungen, dann Hüftheben mit Kettlebell 2 × 10, Kreuzheben mit Kettlebell 2 × 6, Goblet-Squats 1 × 6, Kettlebell-Curl 1 × 8 und Koffertragen 2 × 20 s (je Hand). Etwa 15 Minuten, jeden Tag derselbe Umfang.',
+    'Добавить «С гирей» и сделать основным': '„Mit Kettlebell“ hinzufügen und zum Hauptset machen',
+    'Чемодан с гирей': 'Koffertragen mit Kettlebell',
+    'Стоять ровно, гиря в одной руке вдоль тела, плечи не перекашивать. Один подход — одна рука, потом другая.': 'Aufrecht stehen, die Kettlebell in einer Hand am Körper, Schultern gerade. Ein Satz ist eine Hand, dann die andere.'
 };

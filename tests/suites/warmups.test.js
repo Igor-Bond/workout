@@ -417,3 +417,206 @@ describe('Наборы зарядки: плашка на главной', () => 
         equal(плашка.dataset.action, 'nav', 'выбранного нет, наборов два — зовёт выбрать');
     });
 });
+
+// ===== Готовая зарядка «С гирей» (Р-278) =====
+
+describe('Зарядка «С гирей»: состав', () => {
+
+    const tpl = (id, name, type = 'Зарядка') => ({ id, name, type, items: [] });
+
+    it('без своей зарядки — четыре обычных упражнения с прежними числами, затем гиря', () => {
+        const спец = warmup.kettlebellSpec(new Map());
+
+        equal(
+            спец.map((s) => [s.name, s.plannedSets, s.targetReps, s.targetDuration, s.weight]),
+            [
+                ['Отжимания', 1, 65, null, 0],
+                ['Сгибание рук с резинкой', 1, 55, null, 0],
+                ['Пресс', 1, 50, null, 0],
+                ['Приседания', 1, 55, null, 0],
+                ['Ягодичный мостик с гирей', 2, 10, null, 16],
+                ['Становая тяга с гирей', 2, 6, null, 16],
+                ['Гоблет-приседания', 1, 6, null, 16],
+                ['Сгибание рук с гирей', 1, 8, null, 16],
+                ['Чемодан с гирей', 2, null, 20, 0]
+            ]
+        );
+    });
+
+    it('«чемодан» — упражнение на время, остальные с гирей — силовые: у каждого своя величина', () => {
+        const спец = warmup.kettlebellSpec(new Map());
+        const по = (имя) => спец.find((s) => s.name === имя);
+
+        equal(по('Чемодан с гирей').kind, 'time');
+        equal(по('Чемодан с гирей').group, 'Всё тело');
+        assert(по('Чемодан с гирей').howTo.length > 20, 'как держать — в самом упражнении');
+        equal(по('Становая тяга с гирей').kind, 'weight');
+        equal(по('Отжимания').kind, 'reps');
+    });
+
+    it('числа его нынешней зарядки берутся как есть: сколько он делает, столько и в наборе', () => {
+        const текущая = new Map([
+            ['отжимания', { targetReps: 60, plannedSets: 2, weight: 5 }],
+            ['сгибание рук с резинкой', { targetReps: 42, plannedSets: 1, weight: 0 }]
+        ]);
+        const спец = warmup.kettlebellSpec(текущая);
+
+        equal(спец[0].targetReps, 60);
+        equal(спец[0].plannedSets, 2);
+        equal(спец[0].weight, 5, 'вес в его зарядке — тоже его');
+        equal(спец[1].targetReps, 42);
+        equal(спец[2].targetReps, 50, 'чего у него нет — прежнее число из правил');
+        equal(спец.length, 9);
+    });
+
+    it('чужое упражнение из его зарядки в набор не переезжает', () => {
+        const спец = warmup.kettlebellSpec(new Map([['планка', { targetReps: 60, plannedSets: 1, weight: 0 }]]));
+
+        assert(!спец.some((s) => s.name === 'Планка'));
+    });
+
+    it('набор «С гирей» узнаётся по названию среди зарядок, но не среди других шаблонов', () => {
+        assert(warmup.hasKettlebell([tpl('a', 'С гирей')]));
+        assert(warmup.hasKettlebell([tpl('a', 'с  гирей')]), 'регистр и пробелы значения не имеют');
+        assert(!warmup.hasKettlebell([tpl('a', 'С гирей', 'Силовая')]), 'вечерний шаблон набором зарядки не считается');
+        assert(!warmup.hasKettlebell([tpl('a', 'Обычная')]));
+        assert(!warmup.hasKettlebell([]));
+    });
+});
+
+describe('Зарядка «С гирей»: экран', () => {
+
+    const плашки = (view) => view.querySelectorAll('.chip.is-full');
+    const названия = async () => (await dbService.listExercises({ includeArchived: true })).map((e) => e.name);
+    const собрать = async () => { await press('wm-kettlebell'); return (await dbService.listTemplates()).find((x) => x.name === 'С гирей'); };
+
+    it('пока набора нет — предлагает собрать его одним нажатием и называет состав', async () => {
+        await seed();
+
+        const view = await screen(warmupsScreen);
+
+        assert(hasAction(view, 'wm-kettlebell'));
+        assert(has(view, 'мостик с гирей 2 × 10'));
+        assert(has(view, 'Около 15 минут'), 'сколько времени — сказано до нажатия');
+    });
+
+    it('нажатие собирает набор типа «Зарядка» и делает его основным', async () => {
+        await seed();
+
+        const набор1 = await собрать();
+        const имена = new Map((await dbService.listExercises()).map((e) => [e.id, e.name]));
+
+        equal(набор1.type, 'Зарядка');
+        equal(набор1.items.map((i) => имена.get(i.exerciseId)), [
+            'Отжимания', 'Сгибание рук с резинкой', 'Пресс', 'Приседания',
+            'Ягодичный мостик с гирей', 'Становая тяга с гирей', 'Гоблет-приседания',
+            'Сгибание рук с гирей', 'Чемодан с гирей'
+        ]);
+        equal(набор1.items[4], { exerciseId: набор1.items[4].exerciseId, plannedSets: 2, targetReps: 10, targetDuration: null, weight: 16 });
+        equal(набор1.items[8].targetDuration, 20);
+        equal(await dbService.getSetting(MAIN_KEY, null), набор1.id);
+
+        const view = await screen(warmupsScreen);
+
+        assert(has(view, 'Основной'));
+        assert(!hasAction(view, 'wm-kettlebell'), 'собранный набор второй раз не предлагается');
+    });
+
+    it('чего нет в справочнике — заводится с нужным видом, что есть — не дублируется', async () => {
+        await seed({ name: 'Ягодичный мостик с гирей', kind: 'weight', group: 'Ноги' });
+        await собрать();
+
+        const все = await названия();
+
+        equal(все.filter((n) => n === 'Ягодичный мостик с гирей').length, 1, 'готовое упражнение не двоится');
+        assert(все.includes('Чемодан с гирей'));
+
+        const чемодан = (await dbService.listExercises()).find((e) => e.name === 'Чемодан с гирей');
+
+        equal([чемодан.kind, чемодан.group], ['time', 'Всё тело']);
+        assert(чемодан.howTo.length > 20, 'как держать — в самом упражнении, а не в голове');
+    });
+
+    it('числа берутся из его основного набора', async () => {
+        const { пресс, отжимания } = await два();
+        const обычная = await dbService.saveTemplate({
+            name: 'Обычная',
+            type: 'Зарядка',
+            items: [
+                { exerciseId: отжимания.id, plannedSets: 1, targetReps: 70, weight: 0 },
+                { exerciseId: пресс.id, plannedSets: 1, targetReps: 45, weight: 0 }
+            ]
+        });
+
+        await dbService.setSetting(MAIN_KEY, обычная.id);
+
+        const набор1 = await собрать();
+
+        equal(набор1.items[0], { exerciseId: отжимания.id, plannedSets: 1, targetReps: 70, targetDuration: null, weight: 0 }, 'те же отжимания, то же число');
+        equal(набор1.items[2].targetReps, 45);
+        equal(набор1.items[1].targetReps, 55, 'сгибания в его зарядке нет — число из правил');
+    });
+
+    it('нет набора, но зарядки в истории есть — числа с последней', async () => {
+        const { отжимания } = await два();
+
+        await workout(отжимания, [[64, 0]], { type: 'Зарядка', at: Date.now() - DAY });
+
+        const набор1 = await собрать();
+
+        equal(набор1.items[0].targetReps, 64);
+        equal(набор1.items[0].exerciseId, отжимания.id);
+    });
+
+    it('прежний основной набор остаётся обычным набором, основным становится новый', async () => {
+        const { пресс } = await два();
+        const обычная = await набор('Обычная', [пресс]);
+
+        await dbService.setSetting(MAIN_KEY, обычная.id);
+
+        const новый = await собрать();
+        const view = await screen(warmupsScreen);
+
+        equal(await dbService.getSetting(MAIN_KEY, null), новый.id);
+        assert(has(view, 'Обычная'), 'старый набор не пропал');
+        assert(hasAction(view, 'wm-main'), 'его можно вернуть основным');
+    });
+
+    it('второе нажатие ничего не плодит', async () => {
+        await seed();
+        await собрать();
+        await press('wm-kettlebell');
+
+        equal((await dbService.listTemplates()).filter((x) => x.name === 'С гирей').length, 1);
+        equal((await названия()).filter((n) => n === 'Чемодан с гирей').length, 1);
+    });
+
+    it('набор «С гирей», собранный руками, предложение гасит', async () => {
+        const { пресс } = await два();
+
+        await набор('С гирей', [пресс]);
+
+        assert(!hasAction(await screen(warmupsScreen), 'wm-kettlebell'));
+    });
+
+    it('плашка «Зарядка» на главной после этого запускает именно его', async () => {
+        await seed();
+
+        const набор1 = await собрать();
+        const [плашка] = плашки(await screen(home));
+
+        equal([плашка.dataset.action, плашка.dataset.id], ['home-template', набор1.id]);
+    });
+
+    it('набор не меняется от недели к неделе: числа в нём одни и те же при любой дате', async () => {
+        await seed();
+
+        const сейчас = await собрать();
+        const снова = warmup.kettlebellSpec(new Map());
+
+        equal(
+            сейчас.items.slice(4).map((i) => [i.plannedSets, i.targetReps, i.targetDuration, i.weight]),
+            снова.slice(4).map((s) => [s.plannedSets, s.targetReps, s.targetDuration, s.weight])
+        );
+    });
+});
