@@ -75,11 +75,19 @@ async function lastToSave(templates) {
     return items;
 }
 
-/**
- * Ключ названия упражнения для узнавания набора прежней версии: русское название
- * в нижнем регистре. Справочник на другом языке держит те же упражнения под
- * чужими именами, поэтому имена прежних версий известны и в переводе.
- */
+/** Ключ упражнения по id: русское название, как бы оно ни называлось на языке приложения. */
+function nameKeys(exercises) {
+    return new Map(exercises.map((e) => [e.id, searchKey(canonicalName(e.name) || e.name)]));
+}
+
+/** Набор «С гирей» уже есть: по названию или по составу под другим названием. */
+function hasKettlebell(templates, exercises) {
+    const keys = nameKeys(exercises);
+
+    return warmup.hasKettlebell(templates, [t(KETTLEBELL.name)], (id) => keys.get(id) ?? '');
+}
+
+/** Имена упражнений прежних версий и в переводе: справочник на другом языке держит их под чужими именами. */
 function oldVersionKeys() {
     const карта = new Map();
 
@@ -93,7 +101,7 @@ function oldVersionKeys() {
 /** Набор прежней версии среди зарядок — или null. */
 function findOldVersion(templates, exercises) {
     const карта = oldVersionKeys();
-    const имена = new Map(exercises.map((e) => [e.id, searchKey(canonicalName(e.name) || e.name)]));
+    const имена = nameKeys(exercises);
 
     return warmup.oldKettlebell(templates, (id) => карта.get(имена.get(id)) ?? имена.get(id) ?? '', [t(KETTLEBELL.name)]);
 }
@@ -119,10 +127,10 @@ export const warmupsScreen = {
         return ui.html`
             ${ui.title(t('Зарядки'), t('Наборы утренней зарядки: основной запускается плашкой «Зарядка» на главной'))}
 
-            ${warmup.hasKettlebell(templates, [t(KETTLEBELL.name)]) ? '' : ui.html`
+            ${hasKettlebell(templates, exercises) ? '' : ui.html`
                 <div class="card">
                     <div class="tpl-name">${t('Готовая зарядка с гирей')}</div>
-                    <p class="tpl-list">${t('Один круг, по одному подходу, пауза 20 с: махи гирей двумя руками 10, гоблет-приседания 12, пуловер с гирей стоя 8, тяга гири в наклоне 8 на руку, отжимания 55, становая тяга 10, сгибание рук с гирей 8 и пресс 50. Около 12 минут с разминкой, каждый день одно и то же. Махи с первого дня, но в первую неделю без рывка и не выше груди: гиря идёт от таза, а не от рук.')}</p>
+                    <p class="tpl-list">${t('Один круг, по одному подходу, пауза 20 с: махи гирей двумя руками 15, гоблет-приседания 15, пуловер с гирей стоя 8, тяга гири в наклоне 10 на руку, отжимания 40, становая тяга 12, сгибание рук с гирей 12 и пресс 50. Около 12 минут с разминкой, каждый день одно и то же. Махи с первого дня, но в первую неделю без рывка и не выше груди: гиря идёт от таза, а не от рук.')}</p>
                     <p class="tpl-list">${t('Разминка стоя, около двух минут, без записи: поклоны тазом назад 8, круги плечами 8, сжатия кулаков 10, подъём прямых рук без груза 8. Боль в локте, колене или пояснице выше 3 из 10 — это упражнение в этот день пропускается; для колена в гоблете порог ниже: выше 2 из 10.')}</p>
                     <button class="btn btn-accent" data-action="wm-kettlebell">${t('Добавить «С гирей» и сделать основным')}</button>
                 </div>
@@ -171,14 +179,7 @@ actions.on('wm-main', async (el) => {
     app.render();
 });
 
-/**
- * Упражнения набора «С гирей» по порядку: свои из справочника, недостающие заводятся.
- *
- * Своё упражнение ищется по русскому названию, а новое заводится на языке
- * приложения, с описанием из справочника: справочник, поставленный на другом
- * языке, содержит те же упражнения под чужими именами, и двойник по-русски
- * был бы лишним.
- */
+/** Упражнения «С гирей» по порядку: свои из справочника, недостающие заводятся на языке приложения. */
 async function kettlebellItems() {
     const items = [];
 
@@ -207,18 +208,14 @@ async function kettlebellItems() {
 /** Паузы и порядок набора «С гирей»: проход по упражнениям, одна пауза. */
 const KETTLEBELL_PAUSES = { rest: KETTLEBELL.rest, roundRest: KETTLEBELL.roundRest, sequence: KETTLEBELL.sequence };
 
-/**
- * Собрать «С гирей» и сделать основным — одним нажатием.
- *
- * Повторное нажатие ничего не плодит: набор узнаётся по названию. Основным он
- * становится сразу, даже если основной уже был: человек просил именно этого, а
- * прежний набор остаётся в списке и возвращается одним нажатием «Сделать
- * основным».
- */
+/** Собрать «С гирей» и сделать основным: прежний основной остаётся в списке. Повторное нажатие ничего не плодит. */
 actions.on('wm-kettlebell', async () => {
-    const templates = await dbService.listTemplates();
+    const [templates, exercises] = await Promise.all([
+        dbService.listTemplates(),
+        dbService.listExercises({ includeArchived: true })
+    ]);
 
-    if (warmup.hasKettlebell(templates, [t(KETTLEBELL.name)])) return;
+    if (hasKettlebell(templates, exercises)) return;
 
     const items = await kettlebellItems();
     const template = await dbService.saveTemplate({ name: t(KETTLEBELL.name), type: t(BACKGROUND), items, ...KETTLEBELL_PAUSES });
@@ -227,13 +224,7 @@ actions.on('wm-kettlebell', async () => {
     app.render();
 });
 
-/**
- * Заменить состав набора прежней версии на новый (Р-279, Р-280).
- *
- * Набор тот же — id, название, положение в списке; меняются упражнения и паузы.
- * Только если состав в точности прежней версии, первой или второй: поправленный
- * руками набор человек считает своим.
- */
+/** Заменить состав набора прежней версии на новый: id и название те же, меняются упражнения и паузы. */
 actions.on('wm-kettlebell-update', async () => {
     const [templates, exercises] = await Promise.all([
         dbService.listTemplates(),

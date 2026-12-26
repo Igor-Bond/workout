@@ -468,16 +468,35 @@ describe('Зарядка «С гирей»: состав', () => {
         equal(
             спец.map((s) => [s.name, s.plannedSets, s.targetReps, s.targetDuration, s.weight]),
             [
-                ['Махи гирей', 1, 10, null, 16],
-                ['Гоблет-приседания', 1, 12, null, 16],
+                ['Махи гирей', 1, 15, null, 16],
+                ['Гоблет-приседания', 1, 15, null, 16],
                 ['Пуловер с гирей стоя', 1, 8, null, 16],
-                ['Тяга гири в наклоне', 1, 8, null, 16],
-                ['Отжимания', 1, 55, null, 0],
-                ['Становая тяга с гирей', 1, 10, null, 16],
-                ['Сгибание рук с гирей', 1, 8, null, 16],
+                ['Тяга гири в наклоне', 1, 10, null, 16],
+                ['Отжимания', 1, 40, null, 0],
+                ['Становая тяга с гирей', 1, 12, null, 16],
+                ['Сгибание рук с гирей', 1, 12, null, 16],
                 ['Пресс', 1, 50, null, 0]
             ]
         );
+    });
+
+    // Факт первого дня, 26.12.2026; цели ниже него на запас, потолки первой недели — от врача (Р-282).
+    it('числа зарядки не выше факта первого дня и в потолках врача', () => {
+        const факт = { 'Махи гирей': 20, 'Гоблет-приседания': 20, 'Пуловер с гирей стоя': 12, 'Тяга гири в наклоне': 15, 'Отжимания': 40, 'Становая тяга с гирей': 20, 'Сгибание рук с гирей': 20, 'Пресс': 50 };
+        const цели = Object.fromEntries(warmup.kettlebellSpec().map((s) => [s.name, s.targetReps]));
+
+        for (const [имя, число] of Object.entries(факт)) {
+            assert(цели[имя] <= число, `${имя}: цель ${цели[имя]} не выше того, что он уже сделал (${число})`);
+        }
+
+        assert(цели['Сгибание рук с гирей'] <= 15, 'сгибание: локоть, потолок 15');
+        assert(цели['Пуловер с гирей стоя'] <= 10, 'пуловер: плечо и локоть, потолок 10');
+        assert(цели['Тяга гири в наклоне'] <= 12, 'тяга: потолок 12 на руку');
+
+        const наклоны = цели['Махи гирей'] + цели['Тяга гири в наклоне'] * 2 + цели['Становая тяга с гирей'];
+
+        equal(наклоны, 47, 'наклонов с гирей за утро: махи + тяга на обе руки + становая');
+        assert(наклоны <= 50, 'поясница: не больше его прежних 50 наклонов');
     });
 
     it('в утреннем наборе нет резинок, жима над головой, подъёма коленей и «чемодана»', () => {
@@ -575,9 +594,9 @@ describe('Зарядка «С гирей»: экран', () => {
 
         assert(hasAction(view, 'wm-kettlebell'));
         assert(has(view, 'Один круг, по одному подходу, пауза 20 с'));
-        assert(has(view, 'махи гирей двумя руками 10'));
+        assert(has(view, 'махи гирей двумя руками 15'));
         assert(has(view, 'пуловер с гирей стоя 8'));
-        assert(has(view, 'отжимания 55'));
+        assert(has(view, 'отжимания 40'));
         assert(has(view, 'пресс 50'));
         assert(has(view, 'Около 12 минут с разминкой'), 'сколько времени — сказано до нажатия');
         assert(has(view, 'Махи с первого дня'), 'махи входят с первого дня, как он решил');
@@ -589,9 +608,9 @@ describe('Зарядка «С гирей»: экран', () => {
         assert(has(view, 'подъём прямых рук без груза'), 'проба плеч перед пуловером — часть разминки');
     });
 
-    for (const [язык, фраза, нет] of [
-        ['en', 'Swings from the first day', 'better to skip the swings'],
-        ['de', 'Swings ab dem ersten Tag', 'besser auslassen']
+    for (const [язык, фраза, нет, число] of [
+        ['en', 'Swings from the first day', 'better to skip the swings', 'push-ups 40'],
+        ['de', 'Swings ab dem ersten Tag', 'besser auslassen', 'Liegestütze 40']
     ]) {
         it(`на языке «${язык}» карточка говорит про махи с первого дня, а не про пропуск`, async () => {
             const было = i18n.setting;
@@ -604,6 +623,7 @@ describe('Зарядка «С гирей»: экран', () => {
                 const view = await screen(warmupsScreen);
 
                 assert(has(view, фраза), 'перевод совета про технику на месте');
+                assert(has(view, число), 'числа в переводе те же, что в наборе');
                 assert(!has(view, нет), 'совета пропустить махи нет');
                 assert(!/[а-яё]{4,}/i.test(text(view).replace(/«С гирей»/g, '')), 'по-русски на экране не осталось ничего');
             } finally {
@@ -620,8 +640,8 @@ describe('Зарядка «С гирей»: экран', () => {
 
         equal(набор1.type, 'Зарядка');
         equal(набор1.items.map((i) => имена.get(i.exerciseId)), СОСТАВ);
-        equal(набор1.items[0], { exerciseId: набор1.items[0].exerciseId, plannedSets: 1, targetReps: 10, targetDuration: null, weight: 16 });
-        equal(набор1.items[4], { exerciseId: набор1.items[4].exerciseId, plannedSets: 1, targetReps: 55, targetDuration: null, weight: 0 });
+        equal(набор1.items[0], { exerciseId: набор1.items[0].exerciseId, plannedSets: 1, targetReps: 15, targetDuration: null, weight: 16 });
+        equal(набор1.items[4], { exerciseId: набор1.items[4].exerciseId, plannedSets: 1, targetReps: 40, targetDuration: null, weight: 0 });
         equal(набор1.items[7].targetReps, 50);
         equal([набор1.rest, набор1.roundRest, набор1.sequence], [20, 20, 'circuit']);
         equal(await dbService.getSetting(MAIN_KEY, null), набор1.id);
@@ -664,7 +684,7 @@ describe('Зарядка «С гирей»: экран', () => {
         const имена = new Map((await dbService.listExercises()).map((e) => [e.id, e.name]));
 
         equal(набор1.items.map((i) => имена.get(i.exerciseId)), СОСТАВ);
-        equal(набор1.items.find((i) => i.exerciseId === отжимания.id).targetReps, 55, 'вчерашние 64 на число не влияют');
+        equal(набор1.items.find((i) => i.exerciseId === отжимания.id).targetReps, 40, 'вчерашние 64 на число не влияют');
         equal((await названия()).filter((n) => n === 'Отжимания').length, 1, 'его отжимания в набор переезжают, а не двоятся');
     });
 
@@ -700,6 +720,31 @@ describe('Зарядка «С гирей»: экран', () => {
 
         assert(!hasAction(view, 'wm-kettlebell'));
         assert(!hasAction(view, 'wm-kettlebell-update'), 'руками собранное не переписывается');
+    });
+
+    it('тот же состав под другим названием: предложение не возвращается и набор не плодится', async () => {
+        await seed();
+
+        const собранный = await собрать();
+
+        await dbService.saveTemplate({ ...собранный, name: 'Зарядка с гирей' });
+
+        const view = await screen(warmupsScreen);
+
+        assert(!hasAction(view, 'wm-kettlebell'), 'переименованный набор — тот же набор');
+        assert(!has(view, 'Готовая зарядка с гирей'), 'и длинный текст предложения не занимает экран');
+
+        await press('wm-kettlebell');
+
+        equal((await dbService.listTemplates()).filter((x) => x.type === 'Зарядка').length, 1, 'ничего не создано');
+    });
+
+    it('другой состав под тем же названием не гасит предложение', async () => {
+        const { пресс } = await два();
+
+        await набор('Зарядка с гирей', [пресс]);
+
+        assert(hasAction(await screen(warmupsScreen), 'wm-kettlebell'));
     });
 
     it('плашка «Зарядка» на главной после этого запускает именно его', async () => {
@@ -763,7 +808,7 @@ describe('Зарядка «С гирей»: замена прежних верс
             equal(после.length, 1, 'набор не двоится');
             equal(после[0].id, старый.id, 'тот же набор, а не новый');
             equal(await имена(после[0]), СОСТАВ);
-            equal(после[0].items.map((i) => [i.plannedSets, i.targetReps, i.weight]), [[1, 10, 16], [1, 12, 16], [1, 8, 16], [1, 8, 16], [1, 55, 0], [1, 10, 16], [1, 8, 16], [1, 50, 0]]);
+            equal(после[0].items.map((i) => [i.plannedSets, i.targetReps, i.weight]), [[1, 15, 16], [1, 15, 16], [1, 8, 16], [1, 10, 16], [1, 40, 0], [1, 12, 16], [1, 12, 16], [1, 50, 0]]);
             equal([после[0].rest, после[0].roundRest, после[0].sequence], [20, 20, 'circuit'], 'старая минута между кругами уходит');
             equal(await dbService.getSetting(MAIN_KEY, null), старый.id);
         });

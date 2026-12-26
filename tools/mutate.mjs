@@ -894,31 +894,31 @@ const МУТАНТЫ = {
     // «Сделать основным» ничего не выбирает
     M359: ["js/modules/warmups.js", "await dbService.setSetting(MAIN_KEY, el.dataset.id);", "await dbService.setSetting(MAIN_KEY, null);"],
 
-    // ----- Зарядка «С гирей» и справочник гиревых (Р-278–Р-280): мутанты прежних версий заменены -----
-    // махи 10 → 6
-    M360: ["js/core/warmup.js", "{ name: 'Махи гирей', kind: 'weight', group: 'Ноги', sets: 1, reps: 10 }", "{ name: 'Махи гирей', kind: 'weight', group: 'Ноги', sets: 1, reps: 6 }"],
+    // ----- Зарядка «С гирей» и справочник гиревых (Р-278–Р-282) -----
+    // махи 15 → 6
+    M360: ["js/core/warmup.js", "{ name: 'Махи гирей', kind: 'weight', group: 'Ноги', sets: 1, reps: 15 }", "{ name: 'Махи гирей', kind: 'weight', group: 'Ноги', sets: 1, reps: 6 }"],
     // вес гири не пишется
     M361: ["js/core/warmup.js", "weight: e.kind === 'weight' ? KETTLEBELL.weight : 0", "weight: 0"],
-    // отжимания 55 → 65
-    M362: ["js/core/warmup.js", "{ name: 'Отжимания', kind: 'reps', group: 'Грудь', sets: 1, reps: 55 }", "{ name: 'Отжимания', kind: 'reps', group: 'Грудь', sets: 1, reps: 65 }"],
+    // отжимания 40 → 55 (то, что в этом порядке недостижимо)
+    M362: ["js/core/warmup.js", "{ name: 'Отжимания', kind: 'reps', group: 'Грудь', sets: 1, reps: 40 }", "{ name: 'Отжимания', kind: 'reps', group: 'Грудь', sets: 1, reps: 55 }"],
     // пауза между упражнениями пропала
     M363: ["js/core/warmup.js", "    rest: 20,", "    rest: 0,"],
     // вторая пауза не 20 с
     M364: ["js/core/warmup.js", "    roundRest: 20,", "    roundRest: 60,"],
     // не по кругу, а по одному
     M365: ["js/core/warmup.js", "    sequence: 'circuit',", "    sequence: 'linear',"],
-    // гоблет 12 → 8
-    M366: ["js/core/warmup.js", "{ name: 'Гоблет-приседания', kind: 'weight', group: 'Ноги', sets: 1, reps: 12 }", "{ name: 'Гоблет-приседания', kind: 'weight', group: 'Ноги', sets: 1, reps: 8 }"],
+    // гоблет 15 → 8
+    M366: ["js/core/warmup.js", "{ name: 'Гоблет-приседания', kind: 'weight', group: 'Ноги', sets: 1, reps: 15 }", "{ name: 'Гоблет-приседания', kind: 'weight', group: 'Ноги', sets: 1, reps: 8 }"],
     // пуловер после тяги
-    M367: ["js/core/warmup.js", "        { name: 'Пуловер с гирей стоя', kind: 'weight', group: 'Руки', sets: 1, reps: 8 },\n        { name: 'Тяга гири в наклоне', kind: 'weight', group: 'Спина', sets: 1, reps: 8 },", "        { name: 'Тяга гири в наклоне', kind: 'weight', group: 'Спина', sets: 1, reps: 8 },\n        { name: 'Пуловер с гирей стоя', kind: 'weight', group: 'Руки', sets: 1, reps: 8 },"],
+    M367: ["js/core/warmup.js", "        { name: 'Пуловер с гирей стоя', kind: 'weight', group: 'Руки', sets: 1, reps: 8 },\n        { name: 'Тяга гири в наклоне', kind: 'weight', group: 'Спина', sets: 1, reps: 10 },", "        { name: 'Тяга гири в наклоне', kind: 'weight', group: 'Спина', sets: 1, reps: 10 },\n        { name: 'Пуловер с гирей стоя', kind: 'weight', group: 'Руки', sets: 1, reps: 8 },"],
     // набор на языке приложения не узнаётся
-    M368: ["js/core/warmup.js", ".some((tpl) => want.includes(searchKey(tpl.name)));", ".some((tpl) => searchKey(tpl.name) === searchKey(KETTLEBELL.name));"],
+    M368: ["js/core/warmup.js",".some((tpl) => want.includes(searchKey(tpl.name))\n            || (keyOf",".some((tpl) => searchKey(tpl.name) === searchKey(KETTLEBELL.name)\n            || (keyOf"],
     // прежняя версия узнаётся наоборот
     M369: ["js/core/warmup.js", "&& old.includes(", "&& !old.includes("],
     // пресс 50 → 40
     M370: ["js/core/warmup.js", "{ name: 'Пресс', kind: 'reps', group: 'Пресс', sets: 1, reps: 50 }", "{ name: 'Пресс', kind: 'reps', group: 'Пресс', sets: 1, reps: 40 }"],
     // второе нажатие плодит набор
-    M371: ["js/modules/warmups.js", "if (warmup.hasKettlebell(templates, [t(KETTLEBELL.name)])) return;\n", ""],
+    M371: ["js/modules/warmups.js","if (hasKettlebell(templates, exercises)) return;\n",""],
     // собранный набор без пауз и круга
     M372: ["js/modules/warmups.js", "type: t(BACKGROUND), items, ...KETTLEBELL_PAUSES });", "type: t(BACKGROUND), items });"],
     // замена не ставит паузы и круг
@@ -937,8 +937,8 @@ const МУТАНТЫ = {
     M379: ["js/modules/warmups.js", "for (const имя of [ru, t(ru), localizeExercise({ name: ru }, i18n.lang).name]) карта.set(searchKey(имя), searchKey(ru));", "for (const имя of [ru]) карта.set(searchKey(имя), searchKey(ru));"],
     // вторая версия не узнаётся
     M380: ["js/core/warmup.js", "KETTLEBELL.oldVersions.map(", "KETTLEBELL.oldVersions.slice(0, 1).map("],
-    // тяга 8 → 10
-    M381: ["js/core/warmup.js", "{ name: 'Тяга гири в наклоне', kind: 'weight', group: 'Спина', sets: 1, reps: 8 }", "{ name: 'Тяга гири в наклоне', kind: 'weight', group: 'Спина', sets: 1, reps: 10 }"],
+    // тяга 10 → 14
+    M381: ["js/core/warmup.js", "{ name: 'Тяга гири в наклоне', kind: 'weight', group: 'Спина', sets: 1, reps: 10 }", "{ name: 'Тяга гири в наклоне', kind: 'weight', group: 'Спина', sets: 1, reps: 14 }"],
     // отжимания считаются с весом гири
     M382: ["js/core/warmup.js", "{ name: 'Отжимания', kind: 'reps',", "{ name: 'Отжимания', kind: 'weight',"],
     // у пуловера пропала пометка про локоть
@@ -954,7 +954,23 @@ const МУТАНТЫ = {
     // совет про махи: прежний совет «пропустить первую неделю» вернулся на экран
     M388: ["js/modules/warmups.js", "Махи с первого дня, но в первую неделю без рывка и не выше груди: гиря идёт от таза, а не от рук.", "Махи в первую неделю лучше пропустить и освоить по видео: так советует врач."],
     // английский перевод совета остался прежним
-    M389: ["js/i18n/en.js", "Swings from the first day, but in the first week with no jerk and no higher than the chest: the bell moves from the hips, not the arms.", "In the first week it is better to skip the swings and learn the technique from a video: that is the doctor’s advice."]
+    M389: ["js/i18n/en.js", "Swings from the first day, but in the first week with no jerk and no higher than the chest: the bell moves from the hips, not the arms.", "In the first week it is better to skip the swings and learn the technique from a video: that is the doctor’s advice."],
+    // числа по факту первого дня (Р-282): сгибание выше потолка врача
+    M390: ["js/core/warmup.js", "{ name: 'Сгибание рук с гирей', kind: 'weight', group: 'Руки', sets: 1, reps: 12 }", "{ name: 'Сгибание рук с гирей', kind: 'weight', group: 'Руки', sets: 1, reps: 20 }"],
+    // становая выше принятого числа
+    M391: ["js/core/warmup.js", "{ name: 'Становая тяга с гирей', kind: 'weight', group: 'Спина', sets: 1, reps: 12 }", "{ name: 'Становая тяга с гирей', kind: 'weight', group: 'Спина', sets: 1, reps: 20 }"],
+    // пуловер на уровне факта, а не врача
+    M392: ["js/core/warmup.js", "{ name: 'Пуловер с гирей стоя', kind: 'weight', group: 'Руки', sets: 1, reps: 8 }", "{ name: 'Пуловер с гирей стоя', kind: 'weight', group: 'Руки', sets: 1, reps: 12 }"],
+    // махи выше принятого: наклонов больше потолка
+    M393: ["js/core/warmup.js", "{ name: 'Махи гирей', kind: 'weight', group: 'Ноги', sets: 1, reps: 15 }", "{ name: 'Махи гирей', kind: 'weight', group: 'Ноги', sets: 1, reps: 20 }"],
+    // английская карточка показывает прежние отжимания
+    M394: ["js/i18n/en.js", "push-ups 40", "push-ups 55"],
+    // на экране прежние отжимания
+    M395: ["js/modules/warmups.js", "отжимания 40,", "отжимания 55,"],
+    // состав под другим названием предложение не гасит
+    M396: ["js/core/warmup.js", "|| (keyOf && ключНазваний((tpl.items || []).map((i) => keyOf(i.exerciseId))) === состав));", "|| false);"],
+    // состав сравнивается без учёта названий: любой набор гасит предложение
+    M397: ["js/core/warmup.js", "|| (keyOf && ключНазваний((tpl.items || []).map((i) => keyOf(i.exerciseId))) === состав));", "|| (keyOf && true));"]
 };
 
 const ids = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(МУТАНТЫ);
