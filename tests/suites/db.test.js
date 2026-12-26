@@ -10,6 +10,7 @@ import { describe, it, equal, assert, throws } from '../runner.js';
 import { db, dbService } from '../../js/services/db.js';
 import { migrations } from '../../js/services/migrations.js';
 import { HOW_TO, howTo } from '../../js/services/howto.js';
+import { localizeExercise } from '../../js/i18n/exercises.js';
 
 /** Чистая база перед каждой проверкой: порядок наборов не должен влиять. */
 async function reset() {
@@ -1196,10 +1197,11 @@ describe('Доставка новых базовых упражнений', () =
     it('гиревые упражнения доезжают тем, у кого база уже есть, с описанием техники', async () => {
         await reset();
 
-        const прежних = migrations.BASE_EXERCISES.length - 6;
+        const прежних = migrations.BASE_EXERCISES.length - 18;
         await dbService.setSetting('baseInstalled', прежних);
 
-        const added = await dbService.installBaseExercises();
+        const все16 = await dbService.installBaseExercises();
+        const added = все16.slice(0, 6);
 
         equal(added, [
             'Сгибание рук с гирей', 'Французский жим с гирей', 'Жим гири лёжа',
@@ -1213,6 +1215,73 @@ describe('Доставка новых базовых упражнений', () =
 
             assert(e && e.kind === 'weight', `${имя}: гиря — это вес в килограммах`);
             assert(e.howTo && e.howTo.length > 30, `${имя}: у упражнения есть описание техники`);
+        }
+    });
+
+    /*
+     * Гиревые упражнения для зарядки (Р-280): владелец попросил справочник
+     * пошире — орбита, вращения, выпады. Каждое приезжает с видом, группой,
+     * описанием техники и переводом на оба языка.
+     */
+    const ГИРЕВЫЕ_Р280 = [
+        ['Пуловер с гирей стоя', 'weight', 'Руки'],
+        ['Орбита с гирей', 'weight', 'Пресс'],
+        ['Гало с гирей', 'weight', 'Плечи'],
+        ['Восьмёрка с гирей', 'weight', 'Ноги'],
+        ['Выпады вперёд с гирей', 'weight', 'Ноги'],
+        ['Обратные выпады с гирей', 'weight', 'Ноги'],
+        ['Приседания «сумо» с гирей', 'weight', 'Ноги'],
+        ['Подъём коленей с гирей', 'weight', 'Пресс'],
+        ['Чемодан с гирей', 'time', 'Пресс'],
+        ['Прогулка фермера с гирей', 'time', 'Всё тело'],
+        ['Подъём на носки с гирей', 'weight', 'Ноги'],
+        ['Приседания с гирей к стулу', 'weight', 'Ноги']
+    ];
+
+    it('новые гиревые упражнения доезжают с видом, группой и описанием техники', async () => {
+        await reset();
+        await dbService.setSetting('baseInstalled', migrations.BASE_EXERCISES.length - ГИРЕВЫЕ_Р280.length);
+
+        const added = await dbService.installBaseExercises();
+
+        equal(added, ГИРЕВЫЕ_Р280.map(([имя]) => имя));
+
+        const все = await dbService.listExercises();
+
+        for (const [имя, вид, группа] of ГИРЕВЫЕ_Р280) {
+            const e = все.find((x) => x.name === имя);
+
+            assert(e, `${имя}: заведено`);
+            equal([e.kind, e.group], [вид, группа], `${имя}: вид и группа`);
+            assert(e.howTo && e.howTo.length > 60, `${имя}: у упражнения есть описание техники`);
+        }
+    });
+
+    it('у новых гиревых описание и название есть на английском и немецком', () => {
+        for (const [имя, , группа] of ГИРЕВЫЕ_Р280) {
+            for (const язык of ['en', 'de']) {
+                const local = localizeExercise({ name: имя, group: группа }, язык, 'без перевода');
+
+                assert(local.name !== имя, `${имя}: название на ${язык}`);
+                assert(local.howTo !== 'без перевода' && local.howTo.length > 60, `${имя}: описание на ${язык}`);
+            }
+        }
+    });
+
+    it('пуловер за головой описан без рывка, выпады — с оговоркой про колено, у каждого тревожного упражнения есть пометка', () => {
+        assert(howTo(migrations.normalizeName('Пуловер с гирей стоя')).includes('без рывка'), 'гиря идёт медленно, а не забрасывается');
+        assert(howTo(migrations.normalizeName('Выпады вперёд с гирей')).includes('колен'), 'у выпадов сказано про боль в колене');
+        assert(howTo(migrations.normalizeName('Обратные выпады с гирей')).includes('колен'));
+
+        const пометки = {
+            'Пуловер с гирей стоя': 'Осторожно: локоть и поясница.', 'Гало с гирей': 'Осторожно: локоть.',
+            'Чемодан с гирей': 'Осторожно: локоть.', 'Прогулка фермера с гирей': 'Осторожно: локоть.',
+            'Восьмёрка с гирей': 'Осторожно: поясница.', 'Выпады вперёд с гирей': 'Осторожно: колено.',
+            'Обратные выпады с гирей': 'Осторожно: колено.', 'Приседания «сумо» с гирей': 'Осторожно: колено.'
+        };
+
+        for (const [имя, пометка] of Object.entries(пометки)) {
+            assert(howTo(migrations.normalizeName(имя)).startsWith(пометка), `${имя}: пометка «${пометка}» стоит первой, её видно до тренировки`);
         }
     });
 

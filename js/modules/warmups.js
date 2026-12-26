@@ -8,7 +8,7 @@
  *
  * Состав набора владелец собирает сам. Приложение предлагает сохранить
  * последнюю проведённую зарядку одним нажатием — чтобы не набирать заново то,
- * что он делает каждое утро, — и собрать готовую зарядку «С гирей» (Р-278, Р-279).
+ * что он делает каждое утро, — и собрать готовую зарядку «С гирей» (Р-278–Р-280).
  */
 
 import { ui } from '../core/ui.js';
@@ -20,6 +20,8 @@ import { t, i18n } from '../core/i18n.js';
 import { localizeExercise, canonicalName } from '../i18n/exercises.js';
 import { warmup, MAIN_KEY, KETTLEBELL } from '../core/warmup.js';
 import { searchKey } from '../core/search.js';
+import { migrations } from '../services/migrations.js';
+import { howTo } from '../services/howto.js';
 import { BACKGROUND } from '../core/rhythm.js';
 import { app } from '../app.js';
 
@@ -74,26 +76,26 @@ async function lastToSave(templates) {
 }
 
 /**
- * Ключ названия упражнения для узнавания набора первой версии: русское название
+ * Ключ названия упражнения для узнавания набора прежней версии: русское название
  * в нижнем регистре. Справочник на другом языке держит те же упражнения под
- * чужими именами, поэтому имена первой версии известны и в переводе.
+ * чужими именами, поэтому имена прежних версий известны и в переводе.
  */
-function firstVersionKeys() {
+function oldVersionKeys() {
     const карта = new Map();
 
-    for (const ru of KETTLEBELL.firstVersion) {
+    for (const ru of new Set(KETTLEBELL.oldVersions.flat())) {
         for (const имя of [ru, t(ru), localizeExercise({ name: ru }, i18n.lang).name]) карта.set(searchKey(имя), searchKey(ru));
     }
 
     return карта;
 }
 
-/** Набор первой версии среди зарядок — или null. */
-function findFirstVersion(templates, exercises) {
-    const карта = firstVersionKeys();
+/** Набор прежней версии среди зарядок — или null. */
+function findOldVersion(templates, exercises) {
+    const карта = oldVersionKeys();
     const имена = new Map(exercises.map((e) => [e.id, searchKey(canonicalName(e.name) || e.name)]));
 
-    return warmup.firstKettlebell(templates, (id) => карта.get(имена.get(id)) ?? имена.get(id) ?? '', [t(KETTLEBELL.name)]);
+    return warmup.oldKettlebell(templates, (id) => карта.get(имена.get(id)) ?? имена.get(id) ?? '', [t(KETTLEBELL.name)]);
 }
 
 export const warmupsScreen = {
@@ -112,7 +114,7 @@ export const warmupsScreen = {
         const sets = warmup.sets(templates);
         const main = warmup.main(templates, mainId);
         const toSave = await lastToSave(templates);
-        const firstVersion = findFirstVersion(templates, exercises);
+        const oldVersion = findOldVersion(templates, exercises);
 
         return ui.html`
             ${ui.title(t('Зарядки'), t('Наборы утренней зарядки: основной запускается плашкой «Зарядка» на главной'))}
@@ -120,16 +122,16 @@ export const warmupsScreen = {
             ${warmup.hasKettlebell(templates, [t(KETTLEBELL.name)]) ? '' : ui.html`
                 <div class="card">
                     <div class="tpl-name">${t('Готовая зарядка с гирей')}</div>
-                    <p class="tpl-list">${t('Два круга, пауза 20 с между упражнениями и минута между кругами: гоблет-приседания 12, тяга гири в наклоне 8 на руку, жим гири стоя двумя руками 8, становая тяга 10, подъём коленей с гирей 8 на ногу и «чемодан» 2 × 20 с. Около 14 минут с разминкой, каждый день одно и то же. Отжиманий, сгибания рук и пресса здесь нет: они остаются в вечерних днях.')}</p>
-                    <p class="tpl-list">${t('Разминка стоя, около минуты, без записи: поклоны тазом назад 8, круги плечами 8, сжатия кулаков 10. Боль в локте, колене или пояснице выше 3 из 10 — это упражнение в этот день пропускается.')}</p>
+                    <p class="tpl-list">${t('Один круг, по одному подходу, пауза 20 с: махи гирей двумя руками 10, гоблет-приседания 12, пуловер с гирей стоя 8, тяга гири в наклоне 8 на руку, отжимания 55, становая тяга 10, сгибание рук с гирей 8 и пресс 50. Около 12 минут с разминкой, каждый день одно и то же. Махи в первую неделю лучше пропустить и освоить по видео: так советует врач.')}</p>
+                    <p class="tpl-list">${t('Разминка стоя, около двух минут, без записи: поклоны тазом назад 8, круги плечами 8, сжатия кулаков 10, подъём прямых рук без груза 8. Боль в локте, колене или пояснице выше 3 из 10 — это упражнение в этот день пропускается; для колена в гоблете порог ниже: выше 2 из 10.')}</p>
                     <button class="btn btn-accent" data-action="wm-kettlebell">${t('Добавить «С гирей» и сделать основным')}</button>
                 </div>
             `}
 
-            ${firstVersion ? ui.html`
+            ${oldVersion ? ui.html`
                 <div class="card">
                     <div class="tpl-name">${t('Заменить состав «С гирей» на новый')}</div>
-                    <p class="tpl-list">${t('Набор собран по первой версии: четыре обычных упражнения и блок с гирей после них. Теперь это замена, а не добавка: отжимания, сгибание и пресс уходят, остаётся гиря. Состав набора заменится, название и «основной» останутся.')}</p>
+                    <p class="tpl-list">${t('Набор собран по прежней версии. Теперь утро — один круг по одному подходу: махи гирей, гоблет-приседания, пуловер с гирей стоя, тяга гири в наклоне, отжимания, становая тяга, сгибание рук с гирей и пресс. Состав набора заменится, название и «основной» останутся.')}</p>
                     <button class="btn btn-accent" data-action="wm-kettlebell-update">${t('Заменить состав и сделать основным')}</button>
                 </div>
             ` : ''}
@@ -173,20 +175,21 @@ actions.on('wm-main', async (el) => {
  * Упражнения набора «С гирей» по порядку: свои из справочника, недостающие заводятся.
  *
  * Своё упражнение ищется по русскому названию, а новое заводится на языке
- * приложения: справочник, поставленный на другом языке, содержит те же
- * упражнения под чужими именами, и двойник по-русски был бы лишним.
+ * приложения, с описанием из справочника: справочник, поставленный на другом
+ * языке, содержит те же упражнения под чужими именами, и двойник по-русски
+ * был бы лишним.
  */
 async function kettlebellItems() {
     const items = [];
 
     for (const spec of warmup.kettlebellSpec()) {
-        const local = localizeExercise({ name: spec.name, group: spec.group }, i18n.lang);
+        const local = localizeExercise({ name: spec.name, group: spec.group }, i18n.lang, howTo(migrations.normalizeName(spec.name)));
         const exercise = await dbService.findExerciseByName(spec.name)
             || await dbService.ensureExercise({
                 name: t(local.name),
                 kind: spec.kind,
                 group: local.group,
-                howTo: spec.howTo ? t(spec.howTo) : ''
+                howTo: local.howTo
             });
 
         items.push({
@@ -201,7 +204,7 @@ async function kettlebellItems() {
     return items;
 }
 
-/** Паузы и порядок набора «С гирей»: проход по упражнениям, пауза упражнений и кругов. */
+/** Паузы и порядок набора «С гирей»: проход по упражнениям, одна пауза. */
 const KETTLEBELL_PAUSES = { rest: KETTLEBELL.rest, roundRest: KETTLEBELL.roundRest, sequence: KETTLEBELL.sequence };
 
 /**
@@ -225,11 +228,11 @@ actions.on('wm-kettlebell', async () => {
 });
 
 /**
- * Заменить состав набора первой версии на новый (Р-279).
+ * Заменить состав набора прежней версии на новый (Р-279, Р-280).
  *
  * Набор тот же — id, название, положение в списке; меняются упражнения и паузы.
- * Только если состав в точности первой версии: поправленный руками набор человек
- * считает своим.
+ * Только если состав в точности прежней версии, первой или второй: поправленный
+ * руками набор человек считает своим.
  */
 actions.on('wm-kettlebell-update', async () => {
     const [templates, exercises] = await Promise.all([
@@ -237,14 +240,14 @@ actions.on('wm-kettlebell-update', async () => {
         dbService.listExercises({ includeArchived: true })
     ]);
 
-    const first = findFirstVersion(templates, exercises);
+    const old = findOldVersion(templates, exercises);
 
-    if (!first) return;
+    if (!old) return;
 
     const items = await kettlebellItems();
 
-    await dbService.saveTemplate({ id: first.id, name: first.name, type: first.type, items, ...KETTLEBELL_PAUSES });
-    await dbService.setSetting(MAIN_KEY, first.id);
+    await dbService.saveTemplate({ id: old.id, name: old.name, type: old.type, items, ...KETTLEBELL_PAUSES });
+    await dbService.setSetting(MAIN_KEY, old.id);
     app.render();
 });
 

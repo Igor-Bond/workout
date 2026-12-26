@@ -109,7 +109,19 @@ const EN = {
         'Жим гири лёжа': 'Kettlebell floor press',
         'Румынская тяга с гирей': 'Kettlebell Romanian deadlift',
         'Ягодичный мостик с гирей': 'Kettlebell glute bridge',
-        'Русский твист с гирей': 'Kettlebell Russian twist'
+        'Русский твист с гирей': 'Kettlebell Russian twist',
+        'Пуловер с гирей стоя': 'Standing kettlebell pullover',
+        'Орбита с гирей': 'Kettlebell orbit',
+        'Гало с гирей': 'Kettlebell halo',
+        'Восьмёрка с гирей': 'Kettlebell figure eight',
+        'Выпады вперёд с гирей': 'Kettlebell forward lunge',
+        'Обратные выпады с гирей': 'Kettlebell reverse lunge',
+        'Приседания «сумо» с гирей': 'Kettlebell sumo squat',
+        'Подъём коленей с гирей': 'Kettlebell knee raise',
+        'Чемодан с гирей': 'Suitcase hold with a kettlebell',
+        'Прогулка фермера с гирей': 'Kettlebell farmer carry',
+        'Подъём на носки с гирей': 'Kettlebell calf raise',
+        'Приседания с гирей к стулу': 'Kettlebell box squat'
     },
 
     howTo: {
@@ -191,7 +203,19 @@ const EN = {
         'Жим гири лёжа': 'Lie on the floor, knees bent. Bell at the shoulder, elbow angled to the body. Press to a straight arm and lower until the elbow touches the floor.',
         'Румынская тяга с гирей': 'Knees slightly bent and staying put, hips drive back, back flat. The bell slides along the legs to mid-shin; stand up by driving the hips forward, not by pulling with the back.',
         'Ягодичный мостик с гирей': 'On your back, feet near the hips, bell resting on the hips and held with both hands. Lift to a straight line from shoulders to knees, squeeze the glutes at the top, keep the lower back from arching.',
-        'Русский твист с гирей': 'Seated, torso leaned back, spine long, feet on the floor, which is kinder to the knees and lower back. Carry the bell from side to side by rotating the torso, not just the arms.'
+        'Русский твист с гирей': 'Seated, torso leaned back, spine long, feet on the floor, which is kinder to the knees and lower back. Carry the bell from side to side by rotating the torso, not just the arms.',
+        'Пуловер с гирей стоя': 'Caution: elbow and lower back. Stand with feet shoulder-width apart, the bell held by the handle in both hands at the chest, elbows forward and close together. Slowly, without a jerk or a throw, take the bell behind the head to ear level and bring it back; 6–8 reps, leave at least 3 in reserve. Ribs down, do not arch the lower back, keep the neck neutral. If the bell drifts sideways or touches your head, or the pain inside the elbow rises above 2, end the set.',
+        'Орбита с гирей': 'Stand with feet slightly wider than the shoulders, knees soft, abs braced. Pass the bell by the handle around the waist from hand to hand, close to the body, without swaying the torso. If it slips, let go and step back. Half the set in one direction, half in the other.',
+        'Гало с гирей': 'Caution: elbow. Hold the bell upside down (the ball above the hands), the handle in the palms at the chest. Slowly circle it around the head without touching it; elbows close, ribs down, torso still. Start with 3–5 circles in each direction; pain in the elbow or shoulder — stop.',
+        'Восьмёрка с гирей': 'Caution: lower back. Feet wider than the shoulders, knees soft, hinge from the hips, back straight, eyes ahead. Pass the bell in a figure eight between the legs and around each leg, switching hands; if the back rounds or the grip weakens, stand up and stop. Start with 3–4 passes.',
+        'Выпады вперёд с гирей': 'Caution: knee. Hold the bell at the chest with both hands. Step forward and lower until both knees are at right angles; the front knee tracks over the toes and does not cave in, torso upright, push up from the heel. Pain in the knee — stop; after recent pain start with reverse lunges.',
+        'Обратные выпады с гирей': 'Caution: knee. Hold the bell at the chest with both hands. Step back so that the shin of the front leg is almost vertical; both knees to right angles, weight on the front heel, torso upright. Gentler on the knee than forward lunges, but pain is a reason to stop.',
+        'Приседания «сумо» с гирей': 'Caution: knee. Feet wider than the shoulders, toes turned out, the bell held by the handle in both hands between the legs. Lower down, knees track over the toes, back straight, bell close to the body.',
+        'Подъём коленей с гирей': 'Kettlebell in both hands at the chest. Raise the knee slowly on the exhale, hold 1 second at the top, ribs down, do not lean back. The reps count for each leg, legs in turn.',
+        'Чемодан с гирей': 'Caution: elbow. Bell in one hand at your side, shoulders level, do not lean toward the bell, ribs down. One set is one arm; pain or a pull at the elbow — put the bell down.',
+        'Прогулка фермера с гирей': 'Caution: elbow. Bell in one hand at your side, walk with short even steps in a clear space, shoulders level, torso upright, eyes ahead. The set is logged as time; switch hands every other set.',
+        'Подъём на носки с гирей': 'Bell in one hand at your side, the other hand holding a support. Slowly rise onto the toes, pause for a second, lower smoothly; do not let the knees cave in, do not arch the lower back.',
+        'Приседания с гирей к стулу': 'Bell at the chest, a chair behind you. Sit back and down until you lightly touch the seat, do not drop onto it; stand up without swinging, knees over the toes.'
     }
 };
 
@@ -287,7 +311,19 @@ const DE = {
         'Жим гири лёжа': 'Bodenpressen mit Kettlebell',
         'Румынская тяга с гирей': 'Rumänisches Kreuzheben mit Kettlebell',
         'Ягодичный мостик с гирей': 'Hüftheben mit Kettlebell',
-        'Русский твист с гирей': 'Russian Twist mit Kettlebell'
+        'Русский твист с гирей': 'Russian Twist mit Kettlebell',
+        'Пуловер с гирей стоя': 'Pullover mit Kettlebell im Stand',
+        'Орбита с гирей': 'Kettlebell-Orbit',
+        'Гало с гирей': 'Kettlebell-Halo',
+        'Восьмёрка с гирей': 'Kettlebell-Achter',
+        'Выпады вперёд с гирей': 'Ausfallschritte vorwärts mit Kettlebell',
+        'Обратные выпады с гирей': 'Rückwärts-Ausfallschritte mit Kettlebell',
+        'Приседания «сумо» с гирей': 'Sumo-Kniebeugen mit Kettlebell',
+        'Подъём коленей с гирей': 'Knieheben mit Kettlebell',
+        'Чемодан с гирей': 'Koffertragen mit Kettlebell',
+        'Прогулка фермера с гирей': 'Farmerwalk mit Kettlebell',
+        'Подъём на носки с гирей': 'Wadenheben mit Kettlebell',
+        'Приседания с гирей к стулу': 'Kniebeugen mit Kettlebell zum Stuhl'
     },
 
     howTo: {
@@ -369,7 +405,19 @@ const DE = {
         'Жим гири лёжа': 'Auf dem Boden liegen, Knie angewinkelt. Kugel an der Schulter, Ellbogen schräg zum Körper. Bis zum gestreckten Arm drücken und absenken, bis der Ellbogen den Boden berührt.',
         'Румынская тяга с гирей': 'Knie leicht gebeugt und fixiert, Becken nach hinten, Rücken gerade. Die Kugel gleitet an den Beinen bis zur Mitte des Schienbeins; aufstehen mit der Hüfte, nicht mit dem Rücken.',
         'Ягодичный мостик с гирей': 'Auf dem Rücken, Füße nahe am Becken, die Kugel liegt auf der Hüfte und wird mit beiden Händen gehalten. Bis zur Linie Schultern–Knie anheben, oben die Gesäßmuskeln anspannen, die Lendenwirbelsäule nicht überstrecken.',
-        'Русский твист с гирей': 'Sitzend, Oberkörper zurückgelehnt, Rücken lang, Füße am Boden, das schont Knie und unteren Rücken. Die Kugel durch Drehen des Oberkörpers von Seite zu Seite führen, nicht nur mit den Armen.'
+        'Русский твист с гирей': 'Sitzend, Oberkörper zurückgelehnt, Rücken lang, Füße am Boden, das schont Knie und unteren Rücken. Die Kugel durch Drehen des Oberkörpers von Seite zu Seite führen, nicht nur mit den Armen.',
+        'Пуловер с гирей стоя': 'Vorsicht: Ellbogen und unterer Rücken. Schulterbreit stehen, die Kugel am Griff mit beiden Händen vor der Brust, Ellbogen nach vorn und eng. Langsam, ohne Ruck und ohne Schwung die Kugel hinter den Kopf bis auf Ohrhöhe führen und zurückbringen; 6–8 Wiederholungen, mindestens 3 in Reserve. Rippen nach unten, Lendenwirbelsäule nicht überstrecken, Hals neutral. Weicht die Kugel zur Seite aus oder berührt den Kopf oder steigt der Schmerz innen am Ellbogen über 2, ist der Satz zu Ende.',
+        'Орбита с гирей': 'Etwas breiter als schulterbreit stehen, Knie weich, Bauch angespannt. Die Kugel am Griff in Hüfthöhe von Hand zu Hand um den Körper führen, nah am Körper, den Oberkörper nicht mitschwingen lassen. Rutscht sie weg, loslassen und zurücktreten. Die Hälfte des Satzes in die eine Richtung, die Hälfte in die andere.',
+        'Гало с гирей': 'Vorsicht: Ellbogen. Die Kugel auf den Kopf gestellt halten (die Kugel über den Händen), den Griff in den Handflächen vor der Brust. Langsam um den Kopf führen, ohne ihn zu berühren; Ellbogen nah, Rippen nach unten, Oberkörper ruhig. Mit 3–5 Kreisen in jede Richtung beginnen; Schmerz in Ellbogen oder Schulter — Stopp.',
+        'Восьмёрка с гирей': 'Vorsicht: unterer Rücken. Breiter als schulterbreit stehen, Knie weich, aus der Hüfte nach vorn beugen, Rücken gerade, Blick nach vorn. Die Kugel als Achter zwischen den Beinen und um jedes Bein führen und dabei die Hand wechseln; rundet sich der Rücken oder lässt der Griff nach, aufrichten und aufhören. Mit 3–4 Durchgängen beginnen.',
+        'Выпады вперёд с гирей': 'Vorsicht: Knie. Die Kugel mit beiden Händen vor der Brust halten. Schritt nach vorn und absenken, bis beide Knie im rechten Winkel sind; das vordere Knie folgt den Zehen und kippt nicht nach innen, Oberkörper aufrecht, aus der Ferse hochdrücken. Schmerz im Knie — aufhören; nach einem kürzlichen Schmerz mit Rückwärts-Ausfallschritten beginnen.',
+        'Обратные выпады с гирей': 'Vorsicht: Knie. Die Kugel mit beiden Händen vor der Brust halten. Schritt zurück, sodass der Unterschenkel des vorderen Beins fast senkrecht steht; beide Knie bis zum rechten Winkel, Gewicht auf der vorderen Ferse, Oberkörper aufrecht. Schonender fürs Knie als Ausfallschritte nach vorn, aber Schmerz ist ein Grund aufzuhören.',
+        'Приседания «сумо» с гирей': 'Vorsicht: Knie. Breiter als schulterbreit stehen, Zehen nach außen, die Kugel am Griff mit beiden Händen zwischen den Beinen. Nach unten gehen, die Knie folgen den Zehen, Rücken gerade, Kugel nah am Körper.',
+        'Подъём коленей с гирей': 'Kettlebell mit beiden Händen vor der Brust. Das Knie langsam beim Ausatmen heben, oben 1 Sekunde halten, Rippen nach unten, nicht zurücklehnen. Die Wiederholungen zählen pro Bein, die Beine nacheinander.',
+        'Чемодан с гирей': 'Vorsicht: Ellbogen. Die Kugel in einer Hand am Körper, Schultern auf einer Höhe, nicht zur Kugel hin lehnen, Rippen nach unten. Ein Satz ist ein Arm; Schmerz oder Ziehen am Ellbogen — die Kugel abstellen.',
+        'Прогулка фермера с гирей': 'Vorsicht: Ellbogen. Die Kugel in einer Hand am Körper halten, mit kurzen gleichmäßigen Schritten auf freier Fläche gehen, Schultern auf einer Höhe, Oberkörper aufrecht, Blick nach vorn. Der Satz wird als Zeit erfasst; die Hand alle zwei Sätze wechseln.',
+        'Подъём на носки с гирей': 'Die Kugel in einer Hand am Körper, mit der anderen Hand an einer Stütze festhalten. Langsam auf die Zehenspitzen steigen, eine Sekunde halten, gleichmäßig absenken; die Knie nicht nach innen kippen lassen, den unteren Rücken nicht überstrecken.',
+        'Приседания с гирей к стулу': 'Die Kugel vor der Brust, hinter dir ein Stuhl. Nach hinten und unten setzen, bis du den Sitz leicht berührst, nicht fallen lassen; ohne Schwung aufstehen, Knie über den Zehen.'
     }
 };
 
